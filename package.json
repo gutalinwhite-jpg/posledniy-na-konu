@@ -1,0 +1,18 @@
+{
+  "name": "posledniy-na-konu",
+  "version": "3.0.0",
+  "private": true,
+  "description": "Кроссплатформенная карточная игра: Telegram Mini App и веб-сайт",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "check": "node --check server.js && node --check public/app.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1"
+  }
+}
