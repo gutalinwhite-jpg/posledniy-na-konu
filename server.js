@@ -150,7 +150,8 @@ function topCard(room) { return room.discard[room.discard.length - 1]; }
 function normalizeOpeningState(room) {
   // Совместимость со старыми сохранёнными комнатами: если обязательная
   // стартовая карта уже лежит сверху сброса, первый ход завершён.
-  if (room.openingCardId && topCard(room)?.id === room.openingCardId) {
+  const openingCardIsStaged = (room.turnCards || []).some(card => card.id === room.openingCardId);
+  if (room.openingCardId && !openingCardIsStaged && topCard(room)?.id === room.openingCardId) {
     room.openingCardId = null;
     room.freeOpeningTurn = false;
   }
