@@ -1343,3 +1343,14 @@ body.in-game .hand-heading .section-label{font-size:8px}
 .table-utility-rail .last-move-cards .move-card .card-center{font-size:15px}
 .table-utility-rail .move-annotations{max-height:50px;overflow:hidden}.table-utility-rail .move-annotation{font-size:7px;white-space:normal;line-height:1.25}
 @media(max-width:700px){.table-utility-rail{right:10px;width:112px;gap:9px;padding:8px 6px;border-radius:11px}.deck-info{padding-bottom:8px}.deck-info-label{font-size:6px}.deck-info-count{font-size:6px}.deck-info-count b{font-size:9px}.felt-table .table-utility-rail .deck-pile{width:47px;height:68px;transform:scale(.86)!important}.table-utility-rail .last-move-panel{padding:5px 2px}.table-utility-rail .last-move-caption{font-size:6px}.table-utility-rail .last-move-cards{gap:2px;max-height:91px}.table-utility-rail .last-move-cards .move-card{width:23px;height:34px;min-width:23px;font-size:7px}.table-utility-rail .last-move-cards .move-card .card-center{font-size:12px}.table-utility-rail .move-annotation{font-size:6px}}
+
+/* 3.4.2 — колода снова рядом со сбросом; справа только статистика, ход над сбросом */
+.felt-table > .deck-pile{position:absolute;z-index:2;left:calc(50% - 112px);top:50%;width:68px;height:98px;transform:translateY(-50%);filter:drop-shadow(0 7px 7px #0008)}
+.felt-table > .deck-pile b{right:-8px;bottom:-9px}
+.felt-table > .table-utility-rail{right:clamp(16px,7%,96px);top:35%;width:clamp(132px,18%,190px);padding:14px 10px;gap:0;pointer-events:none;background:linear-gradient(160deg,#6b5520e8,#3d3018e5);border-color:#e7c96b88}
+.felt-table > .table-utility-rail .deck-info{padding:4px 0;border:0}
+.felt-table > .table-utility-rail .deck-info-label{color:#ffe29a}
+.felt-table > .table-utility-rail .deck-info-count{color:#fff0be}
+.felt-table > .last-move-panel{left:50%;top:25%;transform:translateX(-50%);min-width:190px;max-width:min(42%,330px);background:#070b0aee;border-color:#ffffff2a;box-shadow:0 8px 25px #000b}
+.felt-table > .last-move-panel .last-move-caption{color:#d8d8c4}
+@media(max-width:700px){.felt-table > .deck-pile{left:calc(50% - 105px);transform:translateY(-50%) scale(.82)}.felt-table > .table-utility-rail{right:10px;top:34%;width:112px;padding:8px 6px}.felt-table > .last-move-panel{top:23%;max-width:48%;min-width:145px;padding:7px 6px}}
