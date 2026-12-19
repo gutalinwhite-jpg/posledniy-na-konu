@@ -19,7 +19,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 const AVATAR_DIR = path.join(DATA_DIR, 'avatars');
 fs.mkdirSync(AVATAR_DIR, { recursive: true });
 app.use('/uploads', express.static(AVATAR_DIR, { maxAge: '7d' }));
-app.get('/health', (_req, res) => res.json({ ok: true, service: 'posledniy-na-konu', version: '3.3.0' }));
+app.get('/health', (_req, res) => res.json({ ok: true, service: 'posledniy-na-konu', version: '3.4.1' }));
 app.get('/api/config', (_req, res) => res.json({ botUsername: BOT_USERNAME, webAppUrl: WEBAPP_URL, telegramEnabled: Boolean(BOT_TOKEN && WEBAPP_URL) }));
 
 const SUITS = ['clubs', 'diamonds', 'hearts', 'spades'];
@@ -379,10 +379,11 @@ function completePlay(room, player, cards, previousStreak) {
   for (const c of cards) { if (c.rank === '6') drawCount += 2; if (c.rank === '7' || c.rank === '8') drawCount += 1; if (c.rank === 'K' && c.suit === 'spades') drawCount += 5; }
   const oldAces = room.acesPlayed || 0;
   room.acesPlayed = oldAces + cards.filter(c => c.rank === 'A').length;
-  // Пропуск определяется верхней картой. Тузы складываются внутри итоговой
-  // группы/цепочки: если число пропусков обходит круг и возвращает ход игроку,
-  // он получает новый ход.
-  const aceSkips = last.rank === 'A' ? cards.filter(c => c.rank === 'A').length : 0;
+  // Первый туз после старта или переворота колоды не пропускает ход.
+  // Все следующие тузы до следующего переворота работают как обычные
+  // пропускающие карты. Это правило действует и для группы/цепочки тузов.
+  const aceCount = cards.filter(c => c.rank === 'A').length;
+  const aceSkips = last.rank === 'A' ? Math.max(0, aceCount - (oldAces === 0 ? 1 : 0)) : 0;
   const skipCount = aceSkips || ((last.rank === '6' || last.rank === '8' || (last.rank === 'K' && last.suit === 'spades')) ? 1 : 0);
   const targetIdx = nextAliveIndex(room, room.currentIndex, 1), target = room.players[targetIdx];
   let drawn = 0;
@@ -516,11 +517,12 @@ function chooseJackSuit(room, player, suit, cardId) {
   return completePlay(room, player, cards, pending.previousStreak || 0);
 }
 function startRound(room) {
+  const firstRound = !room.roundNumber;
+  const previousWinnerId = room.roundWinner;
   clearTimeout(room.roundTimer); room.roundTimer = null; room.roundEndsAt = null; room.roundSummary = null;
   room.roundColorPlayerId = null;
   room.lastPlayedCards = null; room.lastPlayedBy = null;
   room.pendingSuit = null; room.pendingSevenFinish = null;
-  const previousWinnerId = null;
   room.deck = makeDeck(); room.discard = []; room.activeSuit = null; room.direction = 1; room.streak = null;
   room.acesPlayed = 0; room.hasDrawnThisTurn = false; room.turnCards = []; room.turnPlayerId = null; room.openingCardId = null;
   room.players.forEach(p => { p.activeThisRound = !p.eliminated; if (!p.eliminated) { p.hand = []; p.streak = 0; } });
@@ -528,22 +530,28 @@ function startRound(room) {
   const cardsPerPlayer = Math.min(5, Math.floor(room.deck.length / Math.max(1, activePlayers.length)));
   for (let n = 0; n < cardsPerPlayer; n++) for (const p of activePlayers) p.hand.push(room.deck.pop());
   log(room, `Раздача: по ${cardsPerPlayer} карт каждому. В колоде осталось ${room.deck.length}.`);
-  // Первый ход не выкладывается автоматически. Право получает владелец старшей бубны.
-  // Если бубен нет, выбираем случайного игрока и разрешаем любую карту.
-  const diamonds = [];
-  const rankValue = { A: 9, K: 8, Q: 7, J: 6, '10': 5, '9': 4, '8': 3, '7': 2, '6': 1 };
-  for (const p of activePlayers) for (const c of p.hand) if (c.suit === 'diamonds') diamonds.push({ p, c });
-  if (diamonds.length) {
-    diamonds.sort((a,b) => rankValue[b.c.rank] - rankValue[a.c.rank]);
-    const chosen = diamonds[0];
-    room.currentIndex = room.players.findIndex(p => p.id === chosen.p.id);
-    room.openingCardId = chosen.c.id;
-    log(room, `${nameFor(chosen.p)} получает первый ход со старшей бубной ${chosen.c.rank}${SUIT_SYMBOL[chosen.c.suit]}.`);
-  } else {
-    const index = activePlayers.length ? Math.floor(Math.random() * activePlayers.length) : 0;
-    room.currentIndex = room.players.findIndex(p => p.id === activePlayers[index]?.id);
+  if (!firstRound) {
+    const winner = activePlayers.find(p => p.id === previousWinnerId) || activePlayers[0];
+    room.currentIndex = room.players.findIndex(p => p.id === winner?.id);
     room.freeOpeningTurn = true;
-    log(room, `${nameFor(room.players[room.currentIndex])} получает случайный первый ход — бубен нет.`);
+    log(room, `${nameFor(winner)} начинает новый раунд как победитель предыдущего — можно сыграть любую карту.`);
+  } else {
+    // Только самый первый раунд начинается со старшей бубны.
+    const diamonds = [];
+    const rankValue = { A: 9, K: 8, Q: 7, J: 6, '10': 5, '9': 4, '8': 3, '7': 2, '6': 1 };
+    for (const p of activePlayers) for (const c of p.hand) if (c.suit === 'diamonds') diamonds.push({ p, c });
+    if (diamonds.length) {
+      diamonds.sort((a,b) => rankValue[b.c.rank] - rankValue[a.c.rank]);
+      const chosen = diamonds[0];
+      room.currentIndex = room.players.findIndex(p => p.id === chosen.p.id);
+      room.openingCardId = chosen.c.id;
+      log(room, `${nameFor(chosen.p)} получает первый ход со старшей бубной ${chosen.c.rank}${SUIT_SYMBOL[chosen.c.suit]}.`);
+    } else {
+      const index = activePlayers.length ? Math.floor(Math.random() * activePlayers.length) : 0;
+      room.currentIndex = room.players.findIndex(p => p.id === activePlayers[index]?.id);
+      room.freeOpeningTurn = true;
+      log(room, `${nameFor(room.players[room.currentIndex])} получает случайный первый ход — бубен нет.`);
+    }
   }
   room.phase = 'playing'; room.freeOpeningTurn = !room.openingCardId; room.roundWinner = null; room.roundNumber = (room.roundNumber || 0) + 1; room.roundReady = {};
 }
