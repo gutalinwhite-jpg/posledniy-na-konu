@@ -147,6 +147,14 @@ function nextAliveIndex(room, from, steps = 1) {
 }
 function aliveCount(room) { return room.players.filter(p => !p.eliminated).length; }
 function topCard(room) { return room.discard[room.discard.length - 1]; }
+function normalizeOpeningState(room) {
+  // Совместимость со старыми сохранёнными комнатами: если обязательная
+  // стартовая карта уже лежит сверху сброса, первый ход завершён.
+  if (room.openingCardId && topCard(room)?.id === room.openingCardId) {
+    room.openingCardId = null;
+    room.freeOpeningTurn = false;
+  }
+}
 function recycle(room) {
   if (room.deck.length || room.discard.length <= 1) return false;
   const top = room.discard.pop(); room.deck = shuffle(room.discard.map(c => ({ id: c.id, suit: c.suit, rank: c.rank }))); room.discard = [top];
@@ -213,6 +221,7 @@ function hasPlayableForTurn(room, player) {
   return Boolean(room.freeOpeningTurn || player.hand.some(c => canPlayForPlayer(player, c, topCard(room), room.activeSuit)));
 }
 function turnError(room, player) {
+  normalizeOpeningState(room);
   if (room.phase !== 'playing' || !player || player.eliminated || room.players[room.currentIndex]?.id !== player.id) return 'Сейчас не ваш ход.';
   if (room.pendingSuit) return 'Сначала выберите масть уже выложенного валета.';
   return null;
@@ -493,7 +502,7 @@ function applyPlay(room, player, ids) {
     log(room, `${nameFor(player)} автоматически добрал(а) и выложил(а) ${automatic.drawn.length} карт для закрытия девяток.`);
   } else for (const c of cards) room.discard.push(c);
   room.lastPlayedCards = cards.map(publicCard); room.lastPlayedBy = player.id;
-  room.freeOpeningTurn = false;
+  room.freeOpeningTurn = false; room.openingCardId = null;
   const last = cards[cards.length - 1]; room.activeSuit = last.suit;
   log(room, `${nameFor(player)} сыграл(а): ${cards.map(c => `${c.rank}${SUIT_SYMBOL[c.suit]}`).join(' ')}`);
   if (last.rank === 'J') {
@@ -556,6 +565,7 @@ function startRound(room) {
   room.phase = 'playing'; room.freeOpeningTurn = !room.openingCardId; room.roundWinner = null; room.roundNumber = (room.roundNumber || 0) + 1; room.roundReady = {};
 }
 function viewFor(room, playerId) {
+  normalizeOpeningState(room);
   ensurePlayerColors(room);
   const me = room.players.find(p => p.id === playerId);
   const isMyTurn = room.phase === 'playing' && !room.pendingSuit && room.players[room.currentIndex]?.id === playerId;
