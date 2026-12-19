@@ -173,7 +173,7 @@ function canPlayForPlayer(player, card, top, activeSuit) {
   const onlyNines = player.hand.length > 0 && player.hand.every(c => c.rank === '9');
   return canPlaySingle(card, top, activeSuit) && (card.rank !== '9' || onlyNines || player.hand.some(other => other.rank !== '9'));
 }
-function validateSequence(room, player, ids) {
+function validateSequence(room, player, ids, options = {}) {
   if (!Array.isArray(ids) || !ids.length || ids.length > player.hand.length) return { error: 'Выберите карты для хода.' };
   if (new Set(ids).size !== ids.length) return { error: 'Одна карта выбрана несколько раз.' };
   const cards = ids.map(cid => player.hand.find(c => c.id === cid));
@@ -197,7 +197,7 @@ function validateSequence(room, player, ids) {
     activeSuit = c.suit;
   }
   const autoNines = pendingNines > 0 && cards.length === player.hand.length && cards.every(c => c.rank === '9');
-  if (pendingNines > 0 && !autoNines) return { error: 'Проведите карту через каждую девятку (любой масти).' };
+  if (pendingNines > 0 && !autoNines && !options.allowOpenNine) return { error: 'Проведите карту через каждую девятку (любой масти).' };
   return { cards, pendingNines, autoNines };
 }
 // Добор для финиша девятками рассчитывается на копии: при физически исчерпанной
@@ -438,7 +438,10 @@ function stageCard(room, player, cardId) {
   if (room.openingCardId && existingCards.length === 0 && cardId !== room.openingCardId) return { error: 'Первый ход можно начать только со старшей бубной.' };
   const validationRoom = { ...room, turnCards: existingCards, turnBaseSuit: room.turnBaseSuit || room.activeSuit };
   const virtualPlayer = { ...player, hand: player.hand.concat(existingCards) };
-  const result = validateSequence(stagedBaseRoom(validationRoom), virtualPlayer, allIds);
+  // Во временной стопке можно сначала открыть девятку, а затем добавить
+  // карту-проведение. При подтверждении finishStaged строгая проверка
+  // остаётся включённой и незакрытая девятка не завершится.
+  const result = validateSequence(stagedBaseRoom(validationRoom), virtualPlayer, allIds, { allowOpenNine: true });
   if (result.error) return result;
   const card = player.hand.find(c => c.id === cardId);
   if (!card) return { error: 'Эта карта уже выложена или отсутствует в руке.' };
