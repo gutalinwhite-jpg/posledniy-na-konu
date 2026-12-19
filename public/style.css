@@ -1367,3 +1367,7 @@ body.in-game .hand-heading .section-label{font-size:8px}
 .felt-table > .table-utility-rail .last-move-empty span{font-weight:400;letter-spacing:0;color:#fff0be}
 .felt-table > .last-move-panel{display:none!important}
 @media(max-width:700px){.felt-table > .table-utility-rail{top:34%;width:112px;min-height:64px;padding:7px 5px}.felt-table > .table-utility-rail .last-move-panel{max-height:96px}.felt-table > .table-utility-rail .last-move-title{font-size:6px;margin-bottom:3px}.felt-table > .table-utility-rail .last-move-caption{font-size:6px;margin-bottom:4px}.felt-table > .table-utility-rail .last-move-cards{gap:2px;max-height:46px}.felt-table > .table-utility-rail .last-move-cards .move-card{width:23px;height:34px;min-width:23px;font-size:7px}.felt-table > .table-utility-rail .last-move-cards .move-card .card-center{font-size:12px}.felt-table > .table-utility-rail .last-move-empty{font-size:6px}}
+
+/* 3.4.4 — в компактном окне нет отдельного заголовка, сразу показывается ход */
+.felt-table > .table-utility-rail .last-move-caption{margin-top:2px}
+.felt-table > .table-utility-rail .last-move-empty{font-weight:400;letter-spacing:0}

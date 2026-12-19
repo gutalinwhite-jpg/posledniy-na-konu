@@ -806,8 +806,8 @@ function render() {
     const played = Array.isArray(state.lastPlayedCards) ? state.lastPlayedCards : [];
     const actor = state.players.find(p => p.id === state.lastPlayedBy);
     const moveHTML = played.length && actor
-      ? `<div class="last-move-title">ПРЕДЫДУЩИЙ ХОД</div><div class="last-move-caption">${escapeHTML(actor.name)} · ${played.length} карт${played.length === 1 ? 'у' : ''}</div><div class="last-move-cards">${played.map(c => cardHTML(c, 'move-card')).join('')}</div>`
-      : '<div class="last-move-empty">ПРЕДЫДУЩИЙ ХОД<br><span>Ожидаем первую выкладку</span></div>';
+      ? `<div class="last-move-caption">${escapeHTML(actor.name)} · ${played.length} карт${played.length === 1 ? 'у' : ''}</div><div class="last-move-cards">${played.map(c => cardHTML(c, 'move-card')).join('')}</div>`
+      : '<div class="last-move-empty">Ожидаем первую выкладку</div>';
     if (lastMovePanel.innerHTML !== moveHTML) lastMovePanel.innerHTML = moveHTML;
   }
   const displayedSuit = top?.rank === 'J' && Object.hasOwn(suitGlyph, top.declaredSuit) ? top.declaredSuit : state.activeSuit;
