@@ -10,9 +10,7 @@ const socket = io({ auth: { initData: tg?.initData || '', playerToken: getPlayer
 let appConfig = { botUsername: '', webAppUrl: '' };
 fetch('/api/config').then(r => r.json()).then(c => { appConfig = c; });
 const $ = id => document.getElementById(id);
-let state = null, previousState = null, playerId = null, selected = [], toastTimer, statsData = null, lastStreak = null, streakTimer = null, newlyDrawnCardIds = new Set(), myProfile = null, uploadedAvatar = '', introTimer = null, selectedProfileId = null, tableLedTimer = null, tableChatTimer = null;
-const animatedMoves = new Set();
-let dealGeneration = 0;
+let state = null, previousState = null, playerId = null, selected = [], selectedSuit = null, toastTimer, statsData = null, lastStreak = null, streakTimer = null, newlyDrawnCardIds = new Set(), myProfile = null, uploadedAvatar = '', introTimer = null, selectedProfileId = null, tableLedTimer = null, tableChatTimer = null;
 
 /* ========== Звуковые эффекты (Web Audio API, без внешних файлов) ========== */
 const SFX = (() => {
@@ -408,42 +406,13 @@ function cardGrade(card) {
 }
 function toast(msg) { const el = $('toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2600); }
 function cardHTML(card, extra = '') {
-  const declaredSuit = card.rank === 'J' && Object.hasOwn(suitGlyph, card.declaredSuit) ? card.declaredSuit : null;
-  const displaySuit = declaredSuit || card.suit;
-  const red = displaySuit === 'hearts' || displaySuit === 'diamonds', rank = rankLabel[card.rank] || card.rank;
+  const red = card.suit === 'hearts' || card.suit === 'diamonds', rank = rankLabel[card.rank] || card.rank;
   const effect = card.rank === '6' ? 'effect-draw2' : card.rank === '7' ? 'effect-draw1' : card.rank === '8' ? 'effect-skip' : card.rank === '9' ? 'effect-conduit' : card.rank === 'J' ? 'effect-wild' : card.rank === 'A' ? 'effect-ace' : (card.rank === 'K' && card.suit === 'spades') ? 'effect-heavy' : '';
   const mark = card.rank === '9' && card.suit === 'spades' ? '9♠ · НА ЛЮБУЮ' : card.rank === '9' ? 'ПРОВОД · ЛЮБАЯ' : (({'6':'＋2 · ПРОПУСК','7':'＋1','8':'＋1 · ПРОПУСК','J':'МАСТЬ','A':'ТУЗ'})[card.rank] || (card.rank === 'K' && card.suit === 'spades' ? '＋5 · ПРОПУСК' : ''));
-  const title = declaredSuit ? `Валет: исходная масть — ${suitLabel[card.suit]}; заказаны ${suitLabel[declaredSuit]}` : '';
-  const badge = declaredSuit ? `<span class="jack-suit-badge" aria-label="Заказаны ${suitLabel[declaredSuit]}"><small>МАСТЬ</small>${suitGlyph[declaredSuit]}</span>` : '';
-  return `<div class="playing-card grade-${cardGrade(card)} ${red ? 'red' : ''} ${effect} ${declaredSuit ? 'suit-declared' : ''} ${extra}" data-card-id="${escapeHTML(card.id)}" data-original-suit="${escapeHTML(card.suit)}"${title ? ` title="${escapeHTML(title)}"` : ''}><div>${rank}<br>${suitGlyph[displaySuit]}</div><div class="card-center">${suitGlyph[displaySuit]}</div><div class="corner-bottom">${rank}<br>${suitGlyph[displaySuit]}</div>${mark && !declaredSuit ? `<span class="card-effect-mark">${mark}</span>` : ''}${badge}</div>`;
+  return `<div class="playing-card grade-${cardGrade(card)} ${red ? 'red' : ''} ${effect} ${extra}" data-card-id="${card.id}"><div>${rank}<br>${suitGlyph[card.suit]}</div><div class="card-center">${suitGlyph[card.suit]}</div><div class="corner-bottom">${rank}<br>${suitGlyph[card.suit]}</div>${mark ? `<span class="card-effect-mark">${mark}</span>` : ''}</div>`;
 }
-function actionPermissions() {
-  const meId = state?.meId || playerId;
-  const coveringSeven = Boolean(state?.pendingSevenFinish && state.pendingSevenFinish.coverPlayerId === meId);
-  const canPlay = Boolean(state && socket.connected !== false && state.phase === 'playing' && state.isMyTurn && !state.pendingSuit && (!state.pendingSevenFinish || coveringSeven));
-  const pending = state?.pendingSuit;
-  const top = state?.discard?.[0];
-  return {
-    coveringSeven,
-    canPlay,
-    canDraw: canPlay && (coveringSeven ? !state.hasPlayableCard : !state.hasDrawnThisTurn),
-    canPass: canPlay && !state.pendingSevenFinish && Boolean(state.hasDrawnThisTurn),
-    canChooseSuit: Boolean(pending && pending.playerId === meId && state.canChooseSuit && top?.rank === 'J' && top.id === pending.cardId)
-  };
-}
-function pendingActionMessage() {
-  if (state?.pendingSuit) {
-    const owner = state.players.find(p => p.id === state.pendingSuit.playerId);
-    return state.pendingSuit.playerId === (state.meId || playerId) ? 'ВАЛЕТ НА СТОЛЕ · ВЫБЕРИ МАСТЬ' : `${owner?.name || 'ИГРОК'} ВЫБИРАЕТ МАСТЬ`;
-  }
-  if (state?.pendingSevenFinish) {
-    const cover = state.players.find(p => p.id === state.pendingSevenFinish.coverPlayerId);
-    return state.pendingSevenFinish.coverPlayerId === (state.meId || playerId) ? 'ПОКРОЙ ЗАВЕРШАЮЩУЮ 7 · БЕЗ ПРОПУСКА' : `ЖДЁМ ПОКРЫТИЯ 7 · ${cover?.name || 'ИГРОК'}`;
-  }
-  return '';
-}
-socket.on('connect', () => { $('connection').textContent = 'НА СВЯЗИ'; $('connection').classList.add('online'); renderHand(); });
-socket.on('disconnect', () => { $('connection').textContent = 'СВЯЗЬ ПОТЕРЯНА'; $('connection').classList.remove('online'); renderHand(); });
+socket.on('connect', () => { $('connection').textContent = 'НА СВЯЗИ'; $('connection').classList.add('online'); });
+socket.on('disconnect', () => { $('connection').textContent = 'СВЯЗЬ ПОТЕРЯНА'; $('connection').classList.remove('online'); });
 socket.on('joined', data => {
   playerId = data.playerId; localStorage.setItem('posledniy_last_room', data.code);
   $('lobbyScreen').classList.add('hidden'); $('roomScreen').classList.remove('hidden'); $('roomCodeLabel').textContent = data.code;
@@ -476,13 +445,6 @@ $('chatForm')?.addEventListener('submit', event => {
 socket.on('state', s => {
   const prev = lastStreak; previousState = state;
   SFX.setAmbient(s.phase === 'playing');
-  const newDeal = !previousState || previousState.code !== s.code ||
-    (s.roundNumber != null && previousState.roundNumber !== s.roundNumber) ||
-    (s.phase === 'playing' && ['lobby', 'roundEnd', 'finished'].includes(previousState.phase));
-  if (newDeal) {
-    animatedMoves.clear(); dealGeneration++;
-    selected = []; lastStreak = null;
-  }
   if (previousState && s.deckCount < previousState.deckCount) {
     $('deckPile')?.classList.remove('deck-draw-flash'); void $('deckPile')?.offsetWidth;
     $('deckPile')?.classList.add('deck-draw-flash');
@@ -493,7 +455,8 @@ socket.on('state', s => {
     $('deckPile')?.classList.add('deck-shuffle-flip');
     setTimeout(() => $('deckPile')?.classList.remove('deck-shuffle-flip'), 1100);
   }
-  if (newDeal) {
+  if (previousState?.phase === 'roundEnd' && s.phase === 'playing') {
+    selected = []; selectedSuit = null; $('suitPicker').classList.add('hidden');
     $('feltTable').classList.remove('player-color-lit', 'card-led-flash');
     clearTimeout(tableLedTimer);
   }
@@ -505,20 +468,15 @@ socket.on('state', s => {
   const playedBy = s.lastPlayedBy || previousActor?.id;
   const wasMyTurn = previousState?.isMyTurn;
   if (discardChanged && !playedCards) showCardImpact(s.discard[0]);
-  state = s; selected = selected.filter(id => (s.hand || []).some(c => c.id === id));
-  if (myProfile?.profileId) { const mine = s.players.find(p => p.profileId === myProfile.profileId); if (mine) myProfile = { ...myProfile, ...mine }; } render();
+  state = s; if (myProfile?.profileId) { const mine = s.players.find(p => p.profileId === myProfile.profileId); if (mine) myProfile = { ...myProfile, ...mine }; } render();
   if (previousState?.phase === 'playing' && s.phase === 'roundEnd') SFX.play('roundWin');
   if (previousState?.phase !== 'finished' && s.phase === 'finished') SFX.play('matchWin');
   if (previousState?.phase === 'playing' && ['roundEnd','finished'].includes(s.phase)) showEliminationEffects(previousState, s);
   if (previousState?.phase === 'lobby' && s.phase === 'playing') { SFX.play('deal'); showMatchIntro(s); }
   // Последовательная анимация нескольких карт (шестёрки, девятки и т.д.)
   if (playedCards && playedBy) {
-    const moveKey = JSON.stringify([playedBy, playedCards.map(card => card.id)]);
-    if (!animatedMoves.has(moveKey)) {
-      animatedMoves.add(moveKey);
-      animateCardSequence(playedBy, playedCards);
-    }
-  } else if (discardChanged && previousActor && !newDeal) {
+    animateCardSequence(playedBy, playedCards);
+  } else if (discardChanged && previousActor) {
     animateCardPlay(previousActor.id, s.discard[0]);
     if (s.discard?.[0]) SFX.cardSound(s.discard[0]);
   }
@@ -541,7 +499,7 @@ socket.on('chatUpdate', messages => {
   if (state) state.chat = messages;
   newMessages.forEach(showTableChatMessage);
 });
-socket.on('leftRoom', () => { state = null; previousState = null; playerId = null; selected = []; animatedMoves.clear(); dealGeneration++; $('suitPicker').classList.add('hidden'); $('roomScreen').classList.add('hidden'); $('lobbyScreen').classList.remove('hidden'); document.body.classList.remove('in-game'); toast('Ты покинул стол.'); });
+socket.on('leftRoom', () => { state = null; previousState = null; playerId = null; $('roomScreen').classList.add('hidden'); $('lobbyScreen').classList.remove('hidden'); document.body.classList.remove('in-game'); toast('Ты покинул стол.'); });
 socket.on('errorMessage', msg => { SFX.play('error'); toast(msg); });
 socket.on('statsData', data => { statsData = data; myProfile = data.me || myProfile; renderStats(); });
 if (tgUser) { $('playerName').value = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ').slice(0, 24) || 'Игрок'; $('telegramBadge').classList.remove('hidden'); }
@@ -570,29 +528,37 @@ $('playerColorOptions').addEventListener('click', event => {
 $('nextRoundBtn').onclick = () => { SFX.play('ui'); socket.emit('nextRound'); };
 const leaveMatch = () => { if (confirm('Покинуть этот матч? Если партия уже началась, это будет считаться выбыванием.')) socket.emit('leaveRoom'); };
 $('leaveRoomBtn').onclick = leaveMatch; $('leaveGameBtn').onclick = leaveMatch;
-$('drawBtn').onclick = () => {
-  if (!actionPermissions().canDraw) return;
-  selected = []; SFX.play('click'); socket.emit('drawCards'); renderHand();
-};
-$('passBtn').onclick = () => {
-  if (!actionPermissions().canPass) return;
-  selected = []; SFX.play('skip'); socket.emit('passTurn'); renderHand();
-};
-$('clearBtn').onclick = () => { selected = []; SFX.play('click'); renderHand(); };
+$('drawBtn').onclick = () => { selected = []; SFX.play('click'); socket.emit('drawCards'); };
+$('passBtn').onclick = () => { selected = []; SFX.play('skip'); socket.emit('passTurn'); };
+$('clearBtn').onclick = () => { selected = []; selectedSuit = null; SFX.play('click'); renderHand(); };
+function selectionNeedsJackSuit() {
+  // Девятки открывают проводники по порядку выбора карт.
+  // Валет, который является картой, проведённой через девятку, НЕ заказывает масть.
+  let pendingConductors = 0;
+  const cards = selected.map(id => state.hand.find(c => c.id === id)).filter(Boolean);
+  for (let i = 0; i < cards.length; i++) {
+    const card = cards[i];
+    if (card.rank === '9') { pendingConductors++; continue; }
+    if (pendingConductors > 0) {
+      pendingConductors--;
+      // Дополнительные карты того же номинала — группа, проведённая через этот проводник.
+      while (i + 1 < cards.length && cards[i + 1].rank === card.rank) i++;
+      continue;
+    }
+    if (card.rank === 'J') return true;
+  }
+  return false;
+}
 $('playBtn').onclick = () => {
-  if (!actionPermissions().canPlay) return;
   if (!selected.length) return toast('Сначала выберите карты.');
-  socket.emit('playCards', { cardIds: [...selected] });
-  selected = []; renderHand();
+  const selectedCards = selected.map(id => state.hand.find(c => c.id === id)).filter(Boolean);
+  const finishingAllJacks = selectedCards.length === state.hand.length && selectedCards.length > 0 && selectedCards.every(c => c.rank === 'J');
+  const needsSuit = selectionNeedsJackSuit() && !finishingAllJacks;
+  if (needsSuit && !selectedSuit) { $('suitPicker').classList.remove('hidden'); return toast('Этот валет не проведён через девятку — закажи масть.'); }
+  socket.emit('playCards', { cardIds: selected, declaredSuit: needsSuit ? selectedSuit : null });
+  selected = []; selectedSuit = null; $('suitPicker').classList.add('hidden');
 };
-document.querySelectorAll('.suit-picker button').forEach(btn => btn.onclick = () => {
-  if (!actionPermissions().canChooseSuit || socket.connected === false) return;
-  const suit = btn.dataset.suit;
-  if (!Object.hasOwn(suitGlyph, suit)) return;
-  SFX.play('select');
-  socket.emit('chooseSuit', { suit, cardId: state.pendingSuit.cardId });
-  // Picker закрывается только новым серверным state, не локальным выбором.
-});
+document.querySelectorAll('.suit-picker button').forEach(btn => btn.onclick = () => { selectedSuit = btn.dataset.suit; $('suitPicker').classList.add('hidden'); toast('Заказаны ' + suitLabel[selectedSuit]); socket.emit('playCards', { cardIds: selected, declaredSuit: selectedSuit }); selected = []; selectedSuit = null; });
 $('statsBtn').onclick = () => { $('statsModal').classList.remove('hidden'); socket.emit('requestStats'); };
 $('profileBtn').onclick = () => openProfile(myProfile?.profileId);
 $('closeProfileBtn').onclick = () => $('profileModal').classList.add('hidden');
@@ -764,29 +730,18 @@ function render() {
   $('deckCountOnTable').textContent = state.deckCount;
   $('deckPile').classList.toggle('deck-empty', state.deckCount <= 0);
   $('phaseLabel').textContent = state.phase === 'lobby' ? 'ОЖИДАНИЕ ИГРОКОВ' : state.phase === 'playing' ? 'ИДЁТ ПАРТИЯ' : state.phase === 'roundEnd' ? 'РАУНД ЗАВЕРШЁН' : 'МАТЧ ЗАВЕРШЁН';
-  const top = state.discard[0];
-  const renderedTop = $('discardStack').querySelector('.playing-card');
-  const sameTop = top && renderedTop?.dataset.cardId === String(top.id);
-  const topHTML = top ? cardHTML(top, sameTop ? 'no-card-impact' : '') : '<div class="empty-pile">Стол ждёт<br>первую карту</div>';
-  if ($('discardStack').innerHTML !== topHTML) $('discardStack').innerHTML = topHTML;
+  const top = state.discard[0]; $('discardStack').innerHTML = top ? cardHTML(top) : '<div class="empty-pile">Стол ждёт<br>первую карту</div>';
   const lastMovePanel = $('lastMovePanel');
   if (lastMovePanel) {
     const played = Array.isArray(state.lastPlayedCards) ? state.lastPlayedCards : [];
     const actor = state.players.find(p => p.id === state.lastPlayedBy);
     lastMovePanel.classList.toggle('hidden', !played.length || !actor);
-    const moveHTML = played.length && actor ? `<div class="last-move-caption">${escapeHTML(actor.name)} положил${actor.name.endsWith('а') ? 'а' : ''} · ${played.length} карт${played.length === 1 ? 'у' : ''}</div><div class="last-move-cards">${played.map(c => cardHTML(c, 'move-card')).join('')}</div>` : '';
-    if (lastMovePanel.innerHTML !== moveHTML) lastMovePanel.innerHTML = moveHTML;
+    lastMovePanel.innerHTML = played.length && actor ? `<div class="last-move-caption">${escapeHTML(actor.name)} положил${actor.name.endsWith('а') ? 'а' : ''} · ${played.length} карт${played.length === 1 ? 'у' : ''}</div><div class="last-move-cards">${played.map((c,i) => cardHTML(c, 'move-card')).join('')}</div>` : '';
   }
-  const displayedSuit = top?.rank === 'J' && Object.hasOwn(suitGlyph, top.declaredSuit) ? top.declaredSuit : state.activeSuit;
-  $('suitIndicator').textContent = state.pendingSuit ? '?' : (suitGlyph[displayedSuit] || '♣');
-  $('suitIndicator').style.color = !state.pendingSuit && ['hearts','diamonds'].includes(displayedSuit) ? '#f08b83' : '#e1eee1';
-  $('suitIndicator').title = state.pendingSuit ? 'Ожидаем выбор масти валета' : `Текущая масть: ${suitLabel[displayedSuit] || 'не выбрана'}`;
+  $('suitIndicator').textContent = suitGlyph[state.activeSuit] || '♣'; $('suitIndicator').style.color = ['hearts','diamonds'].includes(state.activeSuit) ? '#f08b83' : '#e1eee1';
   const current = state.players.find(p => p.id === state.currentPlayer);
-  const pendingMessage = pendingActionMessage();
-  $('tableMessage').textContent = pendingMessage || (state.phase === 'playing' ? (state.isMyTurn ? 'ТВОЙ ХОД' : `ХОДИТ ${current?.name || 'ИГРОК'}`) : state.phase === 'lobby' ? 'Ожидаем начало игры' : 'Карты подсчитаны');
-  $('turnBanner').classList.toggle('hidden', state.phase !== 'playing' && !pendingMessage);
-  $('turnBanner').textContent = pendingMessage || (state.phase === 'playing' ? (state.isMyTurn ? 'ВАШ ХОД' : `ХОД: ${current?.name || ''}`) : '');
-  $('turnBanner').classList.toggle('pending-action', Boolean(pendingMessage));
+  $('tableMessage').textContent = state.phase === 'playing' ? (state.isMyTurn ? 'ТВОЙ ХОД' : `ХОДИТ ${current?.name || 'ИГРОК'}`) : state.phase === 'lobby' ? 'Ожидаем начало игры' : 'Карты подсчитаны';
+  $('turnBanner').classList.toggle('hidden', state.phase !== 'playing'); $('turnBanner').textContent = state.phase === 'playing' ? (state.isMyTurn ? 'ВАШ ХОД' : `ХОД: ${current?.name || ''}`) : '';
   // Журнал ходов появляется чуть медленнее — проще следить за партией.
   const logLines = state.log.slice().reverse();
   $('gameLog').innerHTML = logLines.map((line, i) =>
@@ -850,15 +805,13 @@ function animateCardSequence(playerId, cards) {
   const from = document.querySelector(`[data-player-id="${CSS.escape(playerId)}"] .seat-avatar`) || $('handCards');
   const to = $('discardStack');
   const stepMs = 900;
-  const generation = dealGeneration;
   cards.forEach((card, index) => {
     setTimeout(() => {
-      if (generation !== dealGeneration) return;
       lightTableForCard(playerId, card);
       flyCard(from, to, cardTrailClass(card), 900);
       showCardImpact(card);
       SFX.cardSound(card);
-      if (index === cards.length - 1) setTimeout(() => { if (generation === dealGeneration) SFX.stackSound(cards); }, 180);
+      if (index === cards.length - 1) setTimeout(() => SFX.stackSound(cards), 180);
     }, index * stepMs);
   });
 }
@@ -887,33 +840,14 @@ function renderHand() {
   $('handCards').innerHTML = sortedHand.map(c => cardHTML(c, `${selected.includes(c.id) ? 'selected' : ''} ${newlyDrawnCardIds.has(c.id) ? 'card-enter' : ''} ${c.playable ? 'playable-card' : ''}`)).join('');
   if (newlyDrawnCardIds.size) setTimeout(() => newlyDrawnCardIds.clear(), 650);
   $('handCards').querySelectorAll('.playing-card').forEach(el => el.onclick = () => {
-    if (!actionPermissions().canPlay) return; const id = el.dataset.cardId;
+    if (!state.isMyTurn) return; const id = el.dataset.cardId;
     if (selected.includes(id)) selected = selected.filter(x => x !== id); else selected.push(id);
     SFX.play('select');
-    renderHand();
+    selectedSuit = null; $('suitPicker').classList.add('hidden'); renderHand();
   });
-  const permissions = actionPermissions();
-  $('handCount').textContent = `${state.hand.length} карт`;
-  $('drawBtn').disabled = !permissions.canDraw;
-  $('passBtn').disabled = !permissions.canPass;
-  $('playBtn').disabled = !permissions.canPlay || !selected.length;
-  $('clearBtn').disabled = !selected.length;
-  $('drawBtn').textContent = permissions.coveringSeven ? 'Добрать до покрытия 7' : 'Взять 1 карту';
-  $('drawBtn').title = permissions.coveringSeven ? 'Бери по одной, пока не появится подходящая карта. Тогда обязательно сыграй.' : 'Взять одну карту из колоды';
-  $('passBtn').title = state.pendingSuit ? 'Сначала нужно выбрать масть валета' : state.pendingSevenFinish ? 'Завершающую семёрку обязательно покрыть — пропуск запрещён' : 'После добора можно пропустить ход';
-  $('playBtn').innerHTML = permissions.coveringSeven ? 'Покрыть 7 <span>→</span>' : 'Сыграть выбранные <span>→</span>';
-  $('suitPicker').classList.toggle('hidden', !permissions.canChooseSuit);
-  $('suitPicker').dataset.cardId = permissions.canChooseSuit ? state.pendingSuit.cardId : '';
-  $('suitPicker').querySelectorAll('button').forEach(button => { button.disabled = !permissions.canChooseSuit || socket.connected === false; });
-  if (socket.connected === false) {
-    $('handHint').textContent = 'Связь потеряна — действия доступны после переподключения.';
-  } else if (state.pendingSuit) {
-    $('handHint').textContent = permissions.canChooseSuit ? 'Валет уже на столе. Выбери масть ниже — это обязательно и при завершении раунда.' : `${pendingActionMessage()}. Пока масть не выбрана, ходить, добирать и пропускать нельзя.`;
-  } else if (state.pendingSevenFinish) {
-    $('handHint').textContent = permissions.coveringSeven ? (state.hasPlayableCard ? 'Есть подходящая карта — обязательно покрой 7. Добор и пропуск запрещены.' : 'Обязательно покрой завершающую 7: бери по одной до подходящей карты, затем сыграй. Пропуск запрещён.') : `${pendingActionMessage()}. Раунд завершится после покрытия.`;
-  } else {
-    $('handHint').textContent = state.isMyTurn ? (state.hasPlayableCard ? (state.hasDrawnThisTurn ? 'После добора можешь сыграть карту или пропустить ход.' : 'Есть чем ходить: сыграй карту или добери одну, а затем сможешь сыграть либо пропустить.') : (state.hasDrawnThisTurn ? 'После добора можешь пропустить ход.' : 'Ходить нечем — сначала обязательно возьми одну карту. После добора можно сыграть или пропустить.')) : 'Ожидай своей очереди';
-  }
+  $('handCount').textContent = `${state.hand.length} карт`; $('drawBtn').disabled = !state.isMyTurn || state.phase !== 'playing' || state.hasDrawnThisTurn; $('passBtn').disabled = !state.isMyTurn || state.phase !== 'playing' || !state.hasDrawnThisTurn;
+  $('playBtn').disabled = !state.isMyTurn || state.phase !== 'playing' || !selected.length; $('clearBtn').disabled = !selected.length;
+  $('handHint').textContent = state.isMyTurn ? (state.hasPlayableCard ? (state.hasDrawnThisTurn ? 'После добора можешь сыграть карту или пропустить ход.' : 'Есть чем ходить: сыграй карту или добери одну, а затем сможешь сыграть либо пропустить.') : (state.hasDrawnThisTurn ? 'После добора можешь пропустить ход.' : 'Ходить нечем — сначала обязательно возьми одну карту. После добора можно сыграть или пропустить.')) : 'Ожидай своей очереди';
 }
 function renderStats() {
   if (!statsData) return; const m = statsData.me;
