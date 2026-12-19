@@ -801,12 +801,13 @@ function render() {
   if ($('discardStack').innerHTML !== topHTML) $('discardStack').innerHTML = topHTML;
   const lastMovePanel = $('lastMovePanel');
   if (lastMovePanel) {
-    const staged = Array.isArray(state.turnCards) ? state.turnCards : [];
+    // Показываем именно предыдущий завершённый ход, а не временную стопку:
+    // компактное окно не должно меняться во время выбора карт.
     const played = Array.isArray(state.lastPlayedCards) ? state.lastPlayedCards : [];
     const actor = state.players.find(p => p.id === state.lastPlayedBy);
-    const cards = staged.length ? staged : played;
-    lastMovePanel.classList.toggle('hidden', !cards.length);
-    const moveHTML = staged.length ? stagedMoveHTML(staged) : (played.length && actor ? `<div class="last-move-caption">${escapeHTML(actor.name)} положил${actor.name.endsWith('а') ? 'а' : ''} · ${played.length} карт${played.length === 1 ? 'у' : ''}</div><div class="last-move-cards">${played.map(c => cardHTML(c, 'move-card')).join('')}</div>` : '');
+    const moveHTML = played.length && actor
+      ? `<div class="last-move-title">ПРЕДЫДУЩИЙ ХОД</div><div class="last-move-caption">${escapeHTML(actor.name)} · ${played.length} карт${played.length === 1 ? 'у' : ''}</div><div class="last-move-cards">${played.map(c => cardHTML(c, 'move-card')).join('')}</div>`
+      : '<div class="last-move-empty">ПРЕДЫДУЩИЙ ХОД<br><span>Ожидаем первую выкладку</span></div>';
     if (lastMovePanel.innerHTML !== moveHTML) lastMovePanel.innerHTML = moveHTML;
   }
   const displayedSuit = top?.rank === 'J' && Object.hasOwn(suitGlyph, top.declaredSuit) ? top.declaredSuit : state.activeSuit;
