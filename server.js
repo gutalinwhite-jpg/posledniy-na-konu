@@ -228,7 +228,7 @@ function turnError(room, player) {
 }
 function drawForTurn(room, player) {
   const error = turnError(room, player); if (error) return { error };
-  if ((room.openingCardId || room.freeOpeningTurn) && !room.turnCards?.length) return { error: 'На первом ходу нельзя добирать карты — положите разрешённую стартовую карту.' };
+  if ((room.firstTurnPending || room.openingCardId || room.freeOpeningTurn) && !room.turnCards?.length) return { error: 'На первом ходу нельзя добирать карты — положите разрешённую стартовую карту.' };
   if (room.pendingSevenFinish) {
     if (hasPlayableForTurn(room, player)) return { error: 'Нужно покрыть последнюю семёрку подходящей картой — добор не требуется.' };
   } else if (room.hasDrawnThisTurn) return { error: 'В этот ход вы уже брали карту.' };
@@ -366,6 +366,8 @@ function finishRound(room, winner, finalJacks) {
 function totalSafe(before, gained) { return before + gained; }
 
 function completePlay(room, player, cards, previousStreak) {
+  const firstTurnWasPending = Boolean(room.firstTurnPending);
+  room.firstTurnPending = false;
   const last = cards[cards.length - 1];
   // Покрытие последней семёрки завершает исходный раунд, даже если покрывающий
   // тоже освободил руку или сверху оказалась ещё одна семёрка.
@@ -392,7 +394,7 @@ function completePlay(room, player, cards, previousStreak) {
   // Все следующие тузы до следующего переворота работают как обычные
   // пропускающие карты. Это правило действует и для группы/цепочки тузов.
   const aceCount = cards.filter(c => c.rank === 'A').length;
-  const aceSkips = last.rank === 'A' ? Math.max(0, aceCount - (oldAces === 0 ? 1 : 0)) : 0;
+  const aceSkips = last.rank === 'A' ? Math.max(0, aceCount - ((oldAces === 0 || firstTurnWasPending) ? 1 : 0)) : 0;
   const skipCount = aceSkips || ((last.rank === '6' || last.rank === '8' || (last.rank === 'K' && last.suit === 'spades')) ? 1 : 0);
   const targetIdx = nextAliveIndex(room, room.currentIndex, 1), target = room.players[targetIdx];
   let drawn = 0;
@@ -533,7 +535,7 @@ function startRound(room) {
   room.lastPlayedCards = null; room.lastPlayedBy = null;
   room.pendingSuit = null; room.pendingSevenFinish = null;
   room.deck = makeDeck(); room.discard = []; room.activeSuit = null; room.direction = 1; room.streak = null;
-  room.acesPlayed = 0; room.hasDrawnThisTurn = false; room.turnCards = []; room.turnPlayerId = null; room.openingCardId = null;
+  room.acesPlayed = 0; room.hasDrawnThisTurn = false; room.turnCards = []; room.turnPlayerId = null; room.openingCardId = null; room.firstTurnPending = true;
   room.players.forEach(p => { p.activeThisRound = !p.eliminated; if (!p.eliminated) { p.hand = []; p.streak = 0; } });
   const activePlayers = room.players.filter(p => !p.eliminated);
   const cardsPerPlayer = Math.min(5, Math.floor(room.deck.length / Math.max(1, activePlayers.length)));
