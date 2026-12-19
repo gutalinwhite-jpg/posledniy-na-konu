@@ -1,6 +1,6 @@
 {
   "name": "posledniy-na-konu",
-  "version": "3.4.2",
+  "version": "3.4.3",
   "private": true,
   "description": "Кроссплатформенная карточная игра: Telegram Mini App и веб-сайт",
   "main": "server.js",
