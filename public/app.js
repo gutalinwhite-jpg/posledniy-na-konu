@@ -791,6 +791,7 @@ function render() {
   if (winnerAura) $('feltTable').style.setProperty('--round-winner-color', state.roundColor);
   else $('feltTable').style.removeProperty('--round-winner-color');
   $('deckCountOnTable').textContent = state.deckCount;
+  if ($('deckCountRail')) $('deckCountRail').textContent = state.deckCount;
   $('deckPile').classList.toggle('deck-empty', state.deckCount <= 0);
   $('phaseLabel').textContent = state.phase === 'lobby' ? 'ОЖИДАНИЕ ИГРОКОВ' : state.phase === 'playing' ? 'ИДЁТ ПАРТИЯ' : state.phase === 'roundEnd' ? 'РАУНД ЗАВЕРШЁН' : 'МАТЧ ЗАВЕРШЁН';
   const top = state.discard[0];

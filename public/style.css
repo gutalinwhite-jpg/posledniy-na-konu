@@ -1327,3 +1327,19 @@ body.in-game .hand-heading .section-label{font-size:8px}
 .last-move-panel{position:absolute;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);min-width:210px;max-width:min(78%,430px);padding:9px 12px;border:1px solid #d5c58d77;border-radius:12px;background:#102218e8;box-shadow:0 8px 25px #0008,inset 0 1px #ffffff18;backdrop-filter:blur(5px);text-align:center;pointer-events:none}
 .last-move-panel.hidden{display:none}.last-move-caption{font:8px 'DM Mono';letter-spacing:.8px;color:#e5d79f;margin-bottom:7px}.last-move-cards{display:flex;justify-content:center;gap:5px;flex-wrap:wrap}.last-move-cards .move-card{width:42px;height:61px;font-size:10px;padding:4px}.last-move-cards .move-card .card-center{font-size:21px}.move-annotations{display:flex;flex-direction:column;gap:3px;margin-top:7px}.move-annotation{display:block;color:#f5e8b5;font:9px 'DM Mono';white-space:nowrap}.move-annotation.muted{color:#aeb8a5}.round-countdown{color:#d9e5c9;font:10px 'DM Mono';line-height:1.6;margin-top:12px}.round-end .primary-btn:disabled{opacity:.5}
 @media(max-width:700px){.last-move-panel{max-width:86%;padding:7px 8px}.last-move-cards .move-card{width:35px;height:51px;font-size:9px}.last-move-cards .move-card .card-center{font-size:17px}.move-annotation{font-size:8px}}
+
+
+/* 3.4 — правая информационная панель стола: колода сверху, последний ход ниже */
+.table-utility-rail{position:absolute;z-index:7;right:clamp(16px,7%,96px);top:50%;transform:translateY(-50%);width:clamp(132px,18%,190px);display:flex;flex-direction:column;align-items:center;gap:14px;padding:12px 10px;border:1px solid #d5c58d55;border-radius:14px;background:linear-gradient(160deg,#101d2bea,#0b1522df);box-shadow:0 10px 30px #0009,inset 0 1px #fff2;backdrop-filter:blur(7px);pointer-events:none}
+.deck-info{width:100%;display:flex;flex-direction:column;align-items:center;gap:6px;padding-bottom:12px;border-bottom:1px solid #d5c58d33}
+.deck-info-label{font:700 8px 'DM Mono';letter-spacing:.8px;color:#e8d5a0;text-align:center}
+.deck-info-count{font:8px 'DM Mono';color:#b9c9d8;text-align:center}.deck-info-count b{color:#f1dfad;font-size:11px}
+.felt-table .table-utility-rail .deck-pile{position:relative;left:auto!important;top:auto;width:60px;height:86px;transform:none!important;filter:drop-shadow(0 6px 7px #0008)}
+.table-utility-rail .deck-pile b{right:-9px;bottom:-8px}
+.table-utility-rail .last-move-panel{position:relative;left:auto;top:auto;transform:none;width:100%;min-width:0;max-width:100%;padding:8px 6px;border:0;background:transparent;box-shadow:none;backdrop-filter:none;animation:none}
+.table-utility-rail .last-move-caption{white-space:normal;line-height:1.35;font-size:7px;margin-bottom:6px}
+.table-utility-rail .last-move-cards{gap:3px;max-height:122px;overflow:hidden}
+.table-utility-rail .last-move-cards .move-card{width:29px;height:42px;min-width:29px;font-size:8px;padding:3px}
+.table-utility-rail .last-move-cards .move-card .card-center{font-size:15px}
+.table-utility-rail .move-annotations{max-height:50px;overflow:hidden}.table-utility-rail .move-annotation{font-size:7px;white-space:normal;line-height:1.25}
+@media(max-width:700px){.table-utility-rail{right:10px;width:112px;gap:9px;padding:8px 6px;border-radius:11px}.deck-info{padding-bottom:8px}.deck-info-label{font-size:6px}.deck-info-count{font-size:6px}.deck-info-count b{font-size:9px}.felt-table .table-utility-rail .deck-pile{width:47px;height:68px;transform:scale(.86)!important}.table-utility-rail .last-move-panel{padding:5px 2px}.table-utility-rail .last-move-caption{font-size:6px}.table-utility-rail .last-move-cards{gap:2px;max-height:91px}.table-utility-rail .last-move-cards .move-card{width:23px;height:34px;min-width:23px;font-size:7px}.table-utility-rail .last-move-cards .move-card .card-center{font-size:12px}.table-utility-rail .move-annotation{font-size:6px}}
