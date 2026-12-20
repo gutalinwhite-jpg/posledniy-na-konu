@@ -453,6 +453,29 @@ $('chatForm')?.addEventListener('submit', event => {
   if (!message) return;
   socket.emit('chatMessage', message); input.value = ''; input.focus();
 });
+const THEME_KEY = 'bridge-icon-theme';
+const applyTheme = theme => {
+  const safeTheme = ['classic','cyber','royal'].includes(theme) ? theme : 'classic';
+  document.body.dataset.theme = safeTheme;
+  try { localStorage.setItem(THEME_KEY, safeTheme); } catch {}
+  document.querySelectorAll('[data-theme-choice]').forEach(button => {
+    button.classList.toggle('active', button.dataset.themeChoice === safeTheme);
+  });
+};
+let savedTheme = 'classic';
+try { savedTheme = localStorage.getItem(THEME_KEY) || 'classic'; } catch {}
+applyTheme(savedTheme);
+$('themeBtn').onclick = () => {
+  const menu = $('themeMenu'); const opening = menu.classList.contains('hidden');
+  menu.classList.toggle('hidden', !opening); $('themeBtn').setAttribute('aria-expanded', String(opening));
+};
+$('closeThemeBtn').onclick = () => { $('themeMenu').classList.add('hidden'); $('themeBtn').setAttribute('aria-expanded','false'); };
+$('themeMenu').addEventListener('click', event => {
+  const choice = event.target.closest('[data-theme-choice]');
+  if (!choice) return;
+  applyTheme(choice.dataset.themeChoice); SFX.play('select');
+});
+
 socket.on('state', s => {
   const prev = lastStreak; previousState = state;
   SFX.setAmbient(s.phase === 'playing');
