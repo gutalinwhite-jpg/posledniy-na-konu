@@ -384,9 +384,9 @@ function completePlay(room, player, cards, previousStreak) {
     skipCount = last.rank === 'A' ? (room.acesPlayed > 1 ? 1 : 0) :
       (last.rank === '6' || last.rank === '8' || (last.rank === 'K' && last.suit === 'spades') ? 1 : 0);
   } else {
-    const hasSingleSkip = cards.some(c => c.rank === '6' || c.rank === '8' || (c.rank === 'K' && c.suit === 'spades'));
+    const topCardSkips = last.rank === '6' || last.rank === '8' || (last.rank === 'K' && last.suit === 'spades');
     const aceSkips = Math.max(0, room.acesPlayed - 1) - Math.max(0, oldAces - 1);
-    skipCount = (hasSingleSkip ? 1 : 0) + aceSkips;
+    skipCount = (topCardSkips ? 1 : 0) + aceSkips;
   }
   const targetIdx = nextAliveIndex(room, room.currentIndex, 1), target = room.players[targetIdx];
   let drawn = 0;
@@ -470,47 +470,28 @@ function startRound(room) {
   const cardsPerPlayer = Math.min(5, Math.floor(room.deck.length / Math.max(1, activePlayers.length)));
   for (let n = 0; n < cardsPerPlayer; n++) for (const p of activePlayers) p.hand.push(room.deck.pop());
   log(room, `Раздача: по ${cardsPerPlayer} карт каждому. В колоде осталось ${room.deck.length}.`);
-  const suitPriority = ['diamonds', 'hearts', 'spades', 'clubs'];
-  const rankValue = { A: 9, K: 8, Q: 7, J: 6, '10': 5, '9': 4, '8': 3, '7': 2, '6': 1 };
-  let starter = null, starterIndex = -1;
+  let starterIndex = -1;
   if (previousWinnerId) {
-    // Со второго раунда первым ходит победитель предыдущего раунда.
+    // Со второго круга первым ходит победитель предыдущего круга.
     starterIndex = room.players.findIndex(p => p.id === previousWinnerId && !p.eliminated);
     if (starterIndex < 0) starterIndex = room.players.findIndex(p => !p.eliminated);
-    room.currentIndex = starterIndex; room.freeOpeningTurn = true;
     log(room, `${nameFor(room.players[starterIndex])} выиграл(а) прошлый раунд и начинает новый раунд любой картой.`);
   } else {
-    // Только в первом раунде право первого хода определяется старшей бубной.
-    for (const suit of suitPriority) {
-      const candidates = [];
-      room.players.forEach((p, index) => { if (!p.eliminated) for (const c of p.hand) if (c.suit === suit) candidates.push({ p, index, card: c }); });
-      if (candidates.length) {
-        candidates.sort((a, b) => rankValue[b.card.rank] - rankValue[a.card.rank]);
-        starter = candidates[0].card; starterIndex = candidates[0].index; break;
-      }
-    }
-    if (!starter) { starter = room.deck.pop(); starterIndex = room.players.findIndex(p => !p.eliminated); }
-    const starterPlayer = room.players[starterIndex];
-    if (starterPlayer) starterPlayer.hand = starterPlayer.hand.filter(c => c.id !== starter.id);
-    room.currentIndex = nextAliveIndex(room, starterIndex, 1);
-    log(room, `${nameFor(starterPlayer)} начинает первый раунд старшей картой ${starter.rank}${SUIT_SYMBOL[starter.suit]}.`);
+    // В первом круге старшая бубна определяет только игрока, но не выкладывается автоматически.
+    const rankValue = { A: 9, K: 8, Q: 7, J: 6, '10': 5, '9': 4, '8': 3, '7': 2, '6': 1 };
+    const candidates = [];
+    room.players.forEach((p, index) => {
+      if (!p.eliminated) for (const c of p.hand) if (c.suit === 'diamonds') candidates.push({ index, card: c });
+    });
+    candidates.sort((a, b) => rankValue[b.card.rank] - rankValue[a.card.rank]);
+    starterIndex = candidates.length ? candidates[0].index : room.players.findIndex(p => !p.eliminated);
+    log(room, `${nameFor(room.players[starterIndex])} начинает первый круг: право первого хода определено старшей бубной. Выберите карты сами.`);
   }
-  if (starter) {
-    room.discard.push(starter); room.activeSuit = starter.suit;
-    if (starter.rank === 'J') starter.declaredSuit = starter.suit;
-    if (starter.rank === 'J') log(room, `Стартовый вальт: заказ масти ${SUIT_NAME[starter.suit]} (по умолчанию).`);
-    const target = room.players[room.currentIndex];
-    let openingDraw = starter.rank === '6' ? 2 : starter.rank === '7' || starter.rank === '8' ? 1 : (starter.rank === 'K' && starter.suit === 'spades' ? 5 : 0);
-    const openingSkip = ['6','8'].includes(starter.rank) || (starter.rank === 'K' && starter.suit === 'spades');
-    if (starter.rank === 'A') room.acesPlayed = 1;
-    for (let n = 0; n < openingDraw; n++) if (!drawOne(room, target)) break;
-    if (openingDraw) log(room, `${nameFor(target)} получает дебаф стартовой карты и берёт ${openingDraw} карт${openingDraw === 1 ? 'у' : ''}.`);
-    if (openingSkip) {
-      room.currentIndex = nextAliveIndex(room, room.currentIndex, 1);
-      log(room, `Дебаф стартовой карты: ${nameFor(target)} пропускает ход.`);
-    }
-  }
-  room.phase = 'playing'; room.freeOpeningTurn = Boolean(previousWinnerId); room.roundWinner = null; room.roundNumber = (room.roundNumber || 0) + 1;
+  room.currentIndex = starterIndex;
+  room.phase = 'playing';
+  room.freeOpeningTurn = true;
+  room.roundWinner = null;
+  room.roundNumber = (room.roundNumber || 0) + 1;
 }
 function viewFor(room, playerId) {
   ensurePlayerColors(room);
