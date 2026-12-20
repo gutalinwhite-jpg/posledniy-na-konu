@@ -398,18 +398,22 @@ const rankLabel = { J: 'В', Q: 'Д', K: 'К', A: 'Т' };
 const handRankOrder = { A: 9, K: 8, Q: 7, J: 6, '10': 5, '9': 4, '8': 3, '7': 2, '6': 1 };
 const handSuitOrder = { diamonds: 0, hearts: 1, spades: 2, clubs: 3 };
 function cardGrade(card) {
-  if (card.rank === '6' || card.rank === 'J' || (card.rank === '9' && card.suit === 'spades') || (card.rank === 'K' && card.suit === 'spades')) return 'gold';
-  if (card.rank === '8' || card.rank === '9') return 'purple';
-  if (card.rank === '7') return 'blue';
-  if (card.rank === 'A') return 'green';
-  return 'gray';
+  // Грейд задаётся правилами игры и одинаков для подсветки карты и магического стола.
+  if (card.rank === '6' || (card.rank === '9' && card.suit === 'spades')) return 'purple';
+  if (card.rank === 'A' || card.rank === 'J' || (card.rank === 'K' && card.suit === 'spades')) return 'gold';
+  if (card.rank === '8' || card.rank === '9') return 'blue';
+  if (card.rank === '7') return 'yellow';
+  return 'red';
 }
 function toast(msg) { const el = $('toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2600); }
-function cardHTML(card, extra = '') {
-  const red = card.suit === 'hearts' || card.suit === 'diamonds', rank = rankLabel[card.rank] || card.rank;
+function cardHTML(card, extra = '', suitOverride = null) {
+  // Валет после заказа масти визуально принимает выбранную масть, сохраняя свой золотой грейд.
+  const displaySuit = suitOverride && card.rank === 'J' ? suitOverride : card.suit;
+  const red = displaySuit === 'hearts' || displaySuit === 'diamonds', rank = rankLabel[card.rank] || card.rank;
+  const declaredClass = suitOverride && card.rank === 'J' ? ` declared-suit-${suitOverride}` : '';
   const effect = card.rank === '6' ? 'effect-draw2' : card.rank === '7' ? 'effect-draw1' : card.rank === '8' ? 'effect-skip' : card.rank === '9' ? 'effect-conduit' : card.rank === 'J' ? 'effect-wild' : card.rank === 'A' ? 'effect-ace' : (card.rank === 'K' && card.suit === 'spades') ? 'effect-heavy' : '';
   const mark = card.rank === '9' && card.suit === 'spades' ? '9♠ · НА ЛЮБУЮ' : card.rank === '9' ? 'ПРОВОД · ЛЮБАЯ' : (({'6':'＋2 · ПРОПУСК','7':'＋1','8':'＋1 · ПРОПУСК','J':'МАСТЬ','A':'ТУЗ'})[card.rank] || (card.rank === 'K' && card.suit === 'spades' ? '＋5 · ПРОПУСК' : ''));
-  return `<div class="playing-card grade-${cardGrade(card)} ${red ? 'red' : ''} ${effect} ${extra}" data-card-id="${card.id}"><div>${rank}<br>${suitGlyph[card.suit]}</div><div class="card-center">${suitGlyph[card.suit]}</div><div class="corner-bottom">${rank}<br>${suitGlyph[card.suit]}</div>${mark ? `<span class="card-effect-mark">${mark}</span>` : ''}</div>`;
+  return `<div class="playing-card grade-${cardGrade(card)} ${red ? 'red' : ''}${declaredClass} ${effect} ${extra}" data-card-id="${card.id}"><div>${rank}<br>${suitGlyph[displaySuit]}</div><div class="card-center">${suitGlyph[displaySuit]}</div><div class="corner-bottom">${rank}<br>${suitGlyph[displaySuit]}</div>${mark ? `<span class="card-effect-mark">${mark}</span>` : ''}</div>`;
 }
 socket.on('connect', () => { $('connection').textContent = 'НА СВЯЗИ'; $('connection').classList.add('online'); });
 socket.on('disconnect', () => { $('connection').textContent = 'СВЯЗЬ ПОТЕРЯНА'; $('connection').classList.remove('online'); });
@@ -505,6 +509,9 @@ socket.on('statsData', data => { statsData = data; myProfile = data.me || myProf
 if (tgUser) { $('playerName').value = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ').slice(0, 24) || 'Игрок'; $('telegramBadge').classList.remove('hidden'); }
 $('sfxMuteBtn').onclick = () => { SFX.toggleMute(); SFX.play('click'); };
 SFX.updateMuteBtn();
+const launchMode = mode => { $('gameMode').value = mode; SFX.play('ui'); socket.emit('createRoom', { name: $('playerName').value.trim() || tgUser?.first_name || 'Игрок', mode }); };
+$('playDuelBtn').onclick = () => launchMode('duel');
+$('playKubrikBtn').onclick = () => launchMode('kubrik');
 $('createBtn').onclick = () => { SFX.play('ui'); socket.emit('createRoom', { name: $('playerName').value.trim() || tgUser?.first_name || 'Игрок', mode: $('gameMode').value }); };
 $('joinBtn').onclick = () => { SFX.play('ui'); socket.emit('joinRoom', { code: $('roomCode').value.trim().toUpperCase(), name: $('playerName').value.trim() || tgUser?.first_name || 'Игрок' }); };
 const inviteRoomFromUrl = new URLSearchParams(location.search).get('room');
@@ -638,7 +645,7 @@ function showStreak(text, count = 2) {
 function showTableFog(card) {
   const fog = $('tableFog'); if (!fog || !card) return;
   fog.className = `table-fog fog-grade-${cardGrade(card)}`;
-  const gradeColor = ({ gold: '#ffe36b', purple: '#bd8cff', blue: '#69aaff', green: '#78f0a2', gray: '#d8eaff' })[cardGrade(card)];
+  const gradeColor = ({ gold: '#ffd45a', purple: '#bd78ff', blue: '#54aaff', yellow: '#ffe45c', red: '#ff5364' })[cardGrade(card)];
   fog.style.setProperty('--table-led-color', gradeColor); void fog.offsetWidth; fog.classList.add('active');
   clearTimeout(fog._timer); fog._timer = setTimeout(() => { fog.className = 'table-fog'; }, 1450);
 }
@@ -650,7 +657,7 @@ function lightTableForCard(playerId, card) {
     table.style.setProperty('--table-player-color', player.color);
     table.classList.add('player-color-lit');
   }
-  const ledColor = ({ gold: '#ffe36b', purple: '#bd8cff', blue: '#69aaff', green: '#78f0a2', gray: '#d8eaff' })[cardGrade(card)];
+  const ledColor = ({ gold: '#ffd45a', purple: '#bd78ff', blue: '#54aaff', yellow: '#ffe45c', red: '#ff5364' })[cardGrade(card)];
   table.style.setProperty('--table-led-color', ledColor);
   table.classList.remove('card-led-flash');
   void table.offsetWidth;
@@ -765,13 +772,13 @@ function render() {
   $('deckPile').setAttribute('role', 'button');
   $('deckPile').setAttribute('aria-label', deckCanDraw ? 'Взять карту из колоды' : 'Сейчас нельзя брать карту');
   $('phaseLabel').textContent = state.phase === 'lobby' ? 'ОЖИДАНИЕ ИГРОКОВ' : state.phase === 'playing' ? 'ИДЁТ ПАРТИЯ' : state.phase === 'roundEnd' ? 'РАУНД ЗАВЕРШЁН' : 'МАТЧ ЗАВЕРШЁН';
-  const top = state.discard[0]; $('discardStack').innerHTML = top ? cardHTML(top) : '<div class="empty-pile">Стол ждёт<br>первую карту</div>';
+  const top = state.discard[0]; $('discardStack').innerHTML = top ? cardHTML(top, '', top.rank === 'J' ? state.activeSuit : null) : '<div class="empty-pile">Стол ждёт<br>первую карту</div>';
   const lastMovePanel = $('lastMovePanel');
   if (lastMovePanel) {
     const played = Array.isArray(state.lastPlayedCards) ? state.lastPlayedCards : [];
     const actor = state.players.find(p => p.id === state.lastPlayedBy);
     lastMovePanel.classList.toggle('hidden', !played.length || !actor);
-    lastMovePanel.innerHTML = played.length && actor ? `<div class="last-move-caption">${escapeHTML(actor.name)} положил${actor.name.endsWith('а') ? 'а' : ''} · ${played.length} карт${played.length === 1 ? 'у' : ''}</div><div class="last-move-cards">${played.map((c,i) => cardHTML(c, 'move-card')).join('')}</div>` : '';
+    lastMovePanel.innerHTML = played.length && actor ? `<div class="last-move-caption">${escapeHTML(actor.name)} положил${actor.name.endsWith('а') ? 'а' : ''} · ${played.length} карт${played.length === 1 ? 'у' : ''}</div><div class="last-move-cards">${played.map((c,i) => cardHTML(c, 'move-card', i === played.length - 1 && c.rank === 'J' ? state.activeSuit : null)).join('')}</div>` : '';
   }
   $('suitIndicator').textContent = suitGlyph[state.activeSuit] || '♣'; $('suitIndicator').style.color = ['hearts','diamonds'].includes(state.activeSuit) ? '#f08b83' : '#e1eee1';
   const current = state.players.find(p => p.id === state.currentPlayer);
