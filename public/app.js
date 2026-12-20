@@ -662,7 +662,7 @@ function showStreak(text, count = 2, playerColor = '#87ffd0') {
   const level = Math.max(2, Math.min(Number(count) || 2, 10));
   const el = $('streakFlash');
   const table = $('feltTable');
-  el.innerHTML = `<span class="streak-emblem" aria-hidden="true">✦</span><span class="streak-copy">${escapeHTML(text)}</span><strong class="streak-multiplier">×${level}</strong>`;
+  el.innerHTML = `<strong class="streak-multiplier" aria-label="Стрик ×${level}">×${level}</strong>`;
   el.style.setProperty('--streak-player-color', playerColor);
   el.style.setProperty('--streak-heat', ['','#ffe36b','#ffcf55','#ffb64b','#ff9b3d','#ff8035','#ff6630','#ff4e2c','#f83a2b','#ec2927','#d91620'][level]);
   el.className = `streak-flash streak-level-${level}`;
