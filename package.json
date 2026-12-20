@@ -1,8 +1,8 @@
 {
   "name": "posledniy-na-konu",
-  "version": "3.7.0",
+  "version": "3.6.0",
   "private": true,
-  "description": "Bridge Icon — achievements, collectible medals and animated unlock notifications",
+  "description": "Bridge Icon — единый прозрачный сценический стол с динамической подсветкой стихий",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
