@@ -1808,3 +1808,27 @@ button:active { transform: translate3d(0,1px,0) scale(.985); }
 
 .streak-multiplier { filter:brightness(var(--streak-brightness,1)); }
 .player-streak { filter:brightness(var(--streak-brightness,1)); box-shadow:0 0 calc(3px + var(--streak-power,1)*2px) color-mix(in srgb,currentColor 42%,transparent); }
+
+/* v31 — streak fire: selected player hue with heat ramp from gold to crimson */
+.felt-table .streak-flash{isolation:isolate;--streak-level:2;--streak-power:1;--streak-brightness:1}
+.felt-table .streak-flame-core{position:absolute;z-index:-1;left:50%;top:50%;width:clamp(72px,10vw,128px);height:clamp(82px,12vw,145px);transform:translate(-50%,-52%);pointer-events:none;border-radius:48% 52% 42% 58%;
+  background:radial-gradient(ellipse at 50% 70%,#fff9b8 0 8%,#ffcf45 16%,#ff8a24 34%,#f23d24 55%,color-mix(in srgb,var(--streak-heat,#1678ff) 70%,#b51e25) 72%,transparent 76%);
+  filter:blur(calc(5px + var(--streak-power)*3px)) saturate(calc(1 + var(--streak-level)*.12)) brightness(var(--streak-brightness));
+  opacity:calc(.58 + var(--streak-level)*.035);animation:streakFireDance .42s ease-in-out infinite alternate}
+.felt-table .streak-flame-core:before,.felt-table .streak-flame-core:after{content:"";position:absolute;inset:-22% 12% 5%;border-radius:55% 45% 60% 40%;background:linear-gradient(0deg,#ff3c20 0%,#ff8c25 35%,#ffe46a 70%,transparent 100%);filter:blur(4px);transform:rotate(-13deg) scaleX(.8);animation:streakFlameRise .7s ease-in-out infinite alternate}
+.felt-table .streak-flame-core:after{inset:-14% 30% 4%;transform:rotate(15deg) scaleX(.7);animation-delay:-.33s;opacity:.8}
+.felt-table .streak-multiplier{background:linear-gradient(180deg,#fff8a8 0%,#ffd34d 24%,#ff8a27 53%,#ff3d26 78%,var(--streak-player-color,#54aaff) 100%);background-clip:text;-webkit-background-clip:text;color:transparent!important;-webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 0 calc(4px + var(--streak-power)*4px) #ff6a20) drop-shadow(0 0 calc(7px + var(--streak-power)*6px) var(--streak-player-color,#54aaff));
+  text-shadow:none!important;animation:streakNumberHeat .65s ease-in-out infinite alternate}
+.felt-table.streak-table-active .streak-flash:before{opacity:calc(.45 + var(--streak-level)*.045)!important;filter:blur(calc(12px + var(--streak-level)*2px)) saturate(1.5)!important;
+  background:radial-gradient(ellipse at center,#ffb12e 0%,#f34b25 35%,var(--streak-player-color,#54aaff) 62%,transparent 76%)!important}
+@keyframes streakFireDance{from{transform:translate(-50%,-50%) scale(.9,1.02) rotate(-3deg)}to{transform:translate(-50%,-54%) scale(1.08,.94) rotate(4deg)}}
+@keyframes streakFlameRise{from{translate:0 7px;scale:.86 .92;opacity:.72}to{translate:0 -8px;scale:1.08 1.12;opacity:1}}
+@keyframes streakNumberHeat{from{filter:drop-shadow(0 0 5px #ff8a25) drop-shadow(0 0 7px var(--streak-player-color,#54aaff)) brightness(1)}to{filter:drop-shadow(0 0 13px #ff4b22) drop-shadow(0 0 17px var(--streak-player-color,#54aaff)) brightness(1.22)}}
+@media(prefers-reduced-motion:reduce){.streak-flame-core,.streak-flame-core:before,.streak-flame-core:after,.streak-multiplier{animation:none!important}}
+
+/* Three clearly separated lobby modes */
+.mode-launchers{grid-template-columns:repeat(3,minmax(0,1fr))}
+.mode-launch-btn.quick-launch{border-color:rgba(255,194,88,.42);background:linear-gradient(145deg,rgba(74,49,20,.96),rgba(22,22,25,.98))}
+.mode-launch-btn.quick-launch .mode-icon{color:#ffd36b;text-shadow:0 0 18px #ff9b2d}
+@media(max-width:720px){.mode-launchers{grid-template-columns:1fr}}

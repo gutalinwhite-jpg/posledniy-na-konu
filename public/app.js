@@ -552,6 +552,7 @@ SFX.updateMuteBtn();
 const launchMode = mode => { SFX.play('ui'); socket.emit('createRoom', { name: $('playerName').value.trim() || tgUser?.first_name || 'Игрок', mode }); };
 $('playDuelBtn').onclick = () => launchMode('duel');
 $('playKubrikBtn').onclick = () => launchMode('kubrik');
+$('playQuickBtn').onclick = () => launchMode('kubrik');
 $('joinBtn').onclick = () => { SFX.play('ui'); socket.emit('joinRoom', { code: $('roomCode').value.trim().toUpperCase(), name: $('playerName').value.trim() || tgUser?.first_name || 'Игрок' }); };
 const inviteRoomFromUrl = new URLSearchParams(location.search).get('room');
 if (inviteRoomFromUrl) { $('roomCode').value = inviteRoomFromUrl.toUpperCase(); setTimeout(() => $('joinBtn').click(), 700); }
@@ -698,14 +699,15 @@ function showStreak(text, count = 2, style = 'blue') {
   const level = Math.max(2, Math.min(Number(count) || 2, 10));
   const el = $('streakFlash');
   const table = $('feltTable');
-  el.innerHTML = `<strong class="streak-multiplier" aria-label="Стрик ×${level}">×${level}</strong>`;
+  el.innerHTML = `<span class="streak-flame-core" aria-hidden="true"></span><strong class="streak-multiplier" aria-label="Стрик ×${level}">×${level}</strong>`;
   const palette = { blue: ['#54aaff','#1678ff'], red: ['#ff6868','#ed1838'], green: ['#65efaa','#13b96c'] };
   const chosen = palette[style] || palette.blue;
-  const intensity = Math.min(1.9, 0.62 + (level - 1) * 0.14);
+  const intensity = Math.min(2.8, 0.72 + (level - 1) * 0.23);
   el.style.setProperty('--streak-player-color', chosen[0]);
   el.style.setProperty('--streak-heat', chosen[1]);
   el.style.setProperty('--streak-power', String(intensity));
-  el.style.setProperty('--streak-brightness', String(1 + (level - 1) * 0.11));
+  el.style.setProperty('--streak-brightness', String(1 + (level - 1) * 0.17));
+  el.style.setProperty('--streak-level', String(level));
   el.className = `streak-flash streak-level-${level}`;
   if (table) {
     table.classList.remove('streak-table-active');
@@ -793,7 +795,7 @@ function openQuickProfile(profileId) {
   $('quickProfileName').textContent = profile.name || 'Игрок';
   $('quickProfileBio').textContent = profile.bio || 'Пока ничего не рассказал о себе.';
   $('quickProfileAvatar').innerHTML = profile.photoUrl ? `<img src="${escapeHTML(profile.photoUrl)}" alt="">` : escapeHTML((profile.name || 'И').slice(0,1).toUpperCase());
-  $('quickProfileStats').innerHTML = `<div class="profile-stat"><b>${profile.rating || 0}</b><span>рейтинг</span></div><div class="profile-stat"><b>${profile.gamesPlayed || 0}</b><span>матчей</span></div><div class="profile-stat"><b>${profile.wins || 0}</b><span>побед</span></div>`;
+  $('quickProfileStats').innerHTML = `<div class="profile-stat"><b>${profile.duelRating ?? profile.rating ?? 0}</b><span>рейтинг 1х1</span></div><div class="profile-stat"><b>${profile.groupRating || 0}</b><span>групповой рейтинг</span></div><div class="profile-stat"><b>${profile.gamesPlayed || 0}</b><span>матчей</span></div>`;
   $('quickProfileModal').classList.remove('hidden');
 }
 function openProfile(profileId) {
@@ -805,7 +807,7 @@ function openProfile(profileId) {
   $('profileTelegram').textContent = profile.username ? `@${profile.username}` : (profile.isBot ? 'Компьютерный соперник' : '');
   $('profileBio').textContent = profile.bio || 'Пока ничего не рассказал о себе.';
   $('profileAvatar').innerHTML = profile.photoUrl ? `<img src="${escapeHTML(profile.photoUrl)}" alt="">` : escapeHTML((profile.name || 'И').slice(0,1).toUpperCase());
-  $('profileStats').innerHTML = `<div class="profile-stat"><b>${profile.rating || 0}</b><span>рейтинг</span></div><div class="profile-stat"><b>${profile.gamesPlayed || 0}</b><span>матчей</span></div><div class="profile-stat"><b>${profile.wins || 0}</b><span>побед</span></div><div class="profile-stat hot"><b>${profile.maxStreak || 0}</b><span>макс. стрик</span></div>`;
+  $('profileStats').innerHTML = `<div class="profile-stat"><b>${profile.duelRating ?? profile.rating ?? 0}</b><span>рейтинг 1х1</span></div><div class="profile-stat"><b>${profile.groupRating || 0}</b><span>групповой рейтинг</span></div><div class="profile-stat"><b>${profile.duelGames || 0}</b><span>дуэлей</span></div><div class="profile-stat"><b>${profile.groupGames || 0}</b><span>групповых игр</span></div><div class="profile-stat hot"><b>${profile.maxStreak || 0}</b><span>макс. стрик</span></div>`;
   $('profileEdit').classList.toggle('hidden', !isMine);
   if (isMine) { $('profileNameInput').value = profile.name || ''; $('profileBioInput').value = profile.bio || ''; $('streakStyleSelect').value = ['blue','red','green'].includes(profile.streakStyle) ? profile.streakStyle : 'blue'; updateStreakStylePreview(); uploadedAvatar = ''; $('profileAvatarFile').value = ''; }
   $('profileModal').classList.remove('hidden');
@@ -976,8 +978,10 @@ function renderHand() {
 }
 function renderStats() {
   if (!statsData) return; const m = statsData.me;
-  $('myStats').innerHTML = `<div class="profile-stat"><b>${m.rating || 0}</b><span>рейтинг</span></div><div class="profile-stat"><b>${m.gamesPlayed}</b><span>матчей</span></div><div class="profile-stat"><b>${m.wins}</b><span>побед</span></div><div class="profile-stat"><b>${m.roundWins}</b><span>выигранных раундов</span></div><div class="profile-stat hot"><b>${m.maxStreak}</b><span>максимальный стрик</span></div>`;
-  $('leaderboard').innerHTML = statsData.leaderboard.length ? statsData.leaderboard.map((p,i) => `<div class="stats-row"><b class="rank-num">${i+1}</b><span>${escapeHTML(p.name)}</span><strong>${p.rating || 0} рейтинга</strong></div>`).join('') : '<div class="empty-stats">Пока нет завершённых матчей.</div>';
+  $('myStats').innerHTML = `<div class="profile-stat"><b>${m.duelRating ?? m.rating ?? 0}</b><span>рейтинг 1х1</span></div><div class="profile-stat"><b>${m.groupRating || 0}</b><span>групповой рейтинг</span></div><div class="profile-stat"><b>${m.gamesPlayed}</b><span>матчей</span></div><div class="profile-stat"><b>${m.wins}</b><span>побед</span></div><div class="profile-stat hot"><b>${m.maxStreak}</b><span>максимальный стрик</span></div>`;
+  const makeBoard = (list, field) => list?.length ? list.map((p,i) => `<div class="stats-row"><b class="rank-num">${i+1}</b><span>${escapeHTML(p.name)}</span><strong>${p[field] || 0}</strong></div>`).join('') : '<div class="empty-stats">Пока нет завершённых матчей.</div>';
+  $('duelLeaderboard').innerHTML = makeBoard(statsData.duelLeaderboard || statsData.leaderboard, 'duelRating');
+  $('groupLeaderboard').innerHTML = makeBoard(statsData.groupLeaderboard || [], 'groupRating');
   $('friendsList').innerHTML = statsData.friends.length ? statsData.friends.map(p => `<div class="stats-row"><span>${escapeHTML(p.name)}</span><button class="mini-action" data-remove-friend="${p.profileId}">Убрать</button></div>`).join('') : '<div class="empty-stats">Добавляй соперников в друзья после игры.</div>';
   $('recentPlayers').innerHTML = statsData.recentPlayers.length ? `<div class="subhead">Недавние соперники</div>` + statsData.recentPlayers.map(p => `<div class="stats-row"><span>${escapeHTML(p.name)}</span><button class="mini-action" data-add-friend="${p.profileId}">＋ Друг</button></div>`).join('') : '';
   $('matchHistory').innerHTML = statsData.history.length ? statsData.history.map(h => `<div class="history-row"><div><b>${escapeHTML(h.winner)}</b> <span>— победитель</span><small>${new Date(h.date).toLocaleDateString('ru-RU')} · стол ${escapeHTML(h.roomCode)}</small></div><span>${h.players.length} игроков</span></div>`).join('') : '<div class="empty-stats">История появится после первой завершённой игры.</div>';
