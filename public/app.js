@@ -530,7 +530,7 @@ socket.on('state', s => {
   if (current && current.count >= 2 && (!prev || prev.playerId !== current.playerId || current.count > prev.count)) {
     const player = s.players.find(p => p.id === current.playerId); const name = player?.name || 'Игрок';
     const text = current.count === 2 ? `${name} ДЕЛАЕТ ДАБЛСТРИК` : current.count === 3 ? `${name} ДЕЛАЕТ ТРИПЛСТРИК` : current.count === 4 ? `${name} ДЕЛАЕТ УЛЬТАСТРИК` : `${name} УЛЬТУЕТ ×${current.count}`;
-    showStreak(text, current.count, player?.streakStyle || 'blue');
+    showStreak(text, current.count, player?.streakStyle || 'blue', player?.element || 'fire');
     SFX.play('streak', current.count);
   }
   // Звук «твой ход»
@@ -567,11 +567,6 @@ $('inviteBtn').onclick = () => {
 $('copyCodeBtn').onclick = async () => { SFX.play('click'); try { await navigator.clipboard.writeText(state?.code || $('roomCodeLabel').textContent); toast('Код комнаты скопирован'); } catch { toast('Код комнаты: ' + (state?.code || '')); } };
 $('addBotBtn').onclick = () => { SFX.play('click'); socket.emit('addBot', { difficulty: $('botDifficulty')?.value || 'normal' }); };
 $('startBtn').onclick = () => { SFX.play('ui'); socket.emit('startGame'); };
-$('playerColorOptions').addEventListener('click', event => {
-  const button = event.target.closest('[data-color-id]');
-  if (!button || button.disabled) return;
-  SFX.play('select'); socket.emit('chooseColor', { colorId: button.dataset.colorId });
-});
 $('nextRoundBtn').onclick = () => { if (state?.isReadyNextRound) return; SFX.play('ui'); socket.emit('readyNextRound'); };
 const leaveMatch = () => { if (confirm('Покинуть этот матч? Если партия уже началась, это будет считаться выбыванием.')) socket.emit('leaveRoom'); };
 // Единый делегированный click для мыши и touch. pointerup на iOS/Telegram
@@ -658,16 +653,18 @@ $('profileAvatarFile').addEventListener('change', e => {
   if (file.size > 700 * 1024) { e.target.value = ''; return toast('Файл должен быть меньше 700 КБ.'); }
   const reader = new FileReader(); reader.onload = () => { uploadedAvatar = String(reader.result || ''); toast('Аватар загружен — сохрани профиль.'); }; reader.readAsDataURL(file);
 });
-function updateStreakStylePreview() {
+function updateStreakStylePreview(profile = myProfile || {}) {
   const preview = $('streakStylePreview'); if (!preview) return;
-  preview.className = `streak-style-preview streak-color-${$('streakStyleSelect').value}`;
+  const color = ['green','blue','purple','orange','cyan','gold'].includes(profile.ratingColor) ? profile.ratingColor : 'green';
+  preview.className = `streak-style-preview streak-color-${color}`;
+  const total = Number(profile.duelRating ?? profile.rating ?? 0) + Number(profile.groupRating || 0);
+  preview.querySelector('span').textContent = `СТРИК · ${total} РЕЙТИНГА`;
 }
-$('streakStyleSelect').addEventListener('change', updateStreakStylePreview);
 
 $('saveProfileBtn').onclick = () => {
   const bio = $('profileBioInput').value.trim();
   if (bio && bio.split(/\s+/).length > 20) return toast('Описание — максимум 20 слов.');
-  socket.emit('updateProfile', { name: $('profileNameInput').value.trim(), bio, avatarUrl: uploadedAvatar || myProfile?.photoUrl || '', streakStyle: $('streakStyleSelect').value });
+  socket.emit('updateProfile', { name: $('profileNameInput').value.trim(), bio, element: $('profileElementSelect').value, avatarUrl: uploadedAvatar || myProfile?.photoUrl || '' });
 };
 $('closeStatsBtn').onclick = () => $('statsModal').classList.add('hidden');
 $('statsModal').addEventListener('click', e => { if (e.target === $('statsModal')) $('statsModal').classList.add('hidden'); });
@@ -695,15 +692,20 @@ function showCardImpact(card) {
   el.classList.add('show');
   clearTimeout(el._timer); el._timer = setTimeout(() => el.classList.remove('show'), 1250);
 }
-function showStreak(text, count = 2, style = 'blue') {
+function showStreak(text, count = 2, style = 'blue', element = 'fire') {
   const level = Math.max(2, Math.min(Number(count) || 2, 10));
   const el = $('streakFlash');
   const table = $('feltTable');
-  el.innerHTML = `<span class="streak-flame-core" aria-hidden="true"></span><strong class="streak-multiplier" aria-label="Стрик ×${level}">×${level}</strong>`;
+  const elementMeta = { fire: ['🔥','fire'], water: ['💧','water'], earth: ['🪨','earth'], air: ['🌪️','air'] }[element] || ['🔥','fire'];
+  el.innerHTML = element === 'fire'
+    ? `<span class="streak-flame-core" aria-hidden="true"></span><strong class="streak-multiplier" aria-label="Стрик ×${level}">×${level}</strong>`
+    : `<span class="streak-element-symbol streak-element-${elementMeta[1]}" aria-hidden="true">${elementMeta[0]}</span><strong class="streak-multiplier" aria-label="Стрик ×${level}">×${level}</strong>`;
   const palette = { blue: ['#54aaff','#1678ff'], red: ['#ff6868','#ed1838'], green: ['#65efaa','#13b96c'] };
   const chosen = palette[style] || palette.blue;
   const intensity = Math.min(2.8, 0.72 + (level - 1) * 0.23);
-  el.style.setProperty('--streak-player-color', chosen[0]);
+  el.dataset.element = elementMeta[1];
+  const elementColors = { fire: chosen[0], water: '#55baff', earth: '#a8c46a', air: '#d8eaff' };
+  el.style.setProperty('--streak-player-color', elementColors[elementMeta[1]] || chosen[0]);
   el.style.setProperty('--streak-heat', chosen[1]);
   el.style.setProperty('--streak-power', String(intensity));
   el.style.setProperty('--streak-brightness', String(1 + (level - 1) * 0.17));
@@ -809,7 +811,7 @@ function openProfile(profileId) {
   $('profileAvatar').innerHTML = profile.photoUrl ? `<img src="${escapeHTML(profile.photoUrl)}" alt="">` : escapeHTML((profile.name || 'И').slice(0,1).toUpperCase());
   $('profileStats').innerHTML = `<div class="profile-stat"><b>${profile.duelRating ?? profile.rating ?? 0}</b><span>рейтинг 1х1</span></div><div class="profile-stat"><b>${profile.groupRating || 0}</b><span>групповой рейтинг</span></div><div class="profile-stat"><b>${profile.duelGames || 0}</b><span>дуэлей</span></div><div class="profile-stat"><b>${profile.groupGames || 0}</b><span>групповых игр</span></div><div class="profile-stat hot"><b>${profile.maxStreak || 0}</b><span>макс. стрик</span></div>`;
   $('profileEdit').classList.toggle('hidden', !isMine);
-  if (isMine) { $('profileNameInput').value = profile.name || ''; $('profileBioInput').value = profile.bio || ''; $('streakStyleSelect').value = ['blue','red','green'].includes(profile.streakStyle) ? profile.streakStyle : 'blue'; updateStreakStylePreview(); uploadedAvatar = ''; $('profileAvatarFile').value = ''; }
+  if (isMine) { $('profileNameInput').value = profile.name || ''; $('profileBioInput').value = profile.bio || ''; $('profileElementSelect').value = profile.element || 'fire'; updateStreakStylePreview(profile); uploadedAvatar = ''; $('profileAvatarFile').value = ''; }
   $('profileModal').classList.remove('hidden');
 }
 function render() {
@@ -817,12 +819,10 @@ function render() {
   $('roomCodeLabel').textContent = state.code; $('playerCount').textContent = `${state.players.length}/${state.mode === 'duel' ? 2 : 8}`; $('deckLabel').textContent = `В КОЛОДЕ ${state.deckCount}`;
   $('lobbyControls').classList.toggle('hidden', state.phase !== 'lobby'); $('startBtn').disabled = state.players.length < 2; $('addBotBtn').disabled = state.players.length >= (state.mode === 'duel' ? 2 : 8); $('modeNote').textContent = state.mode === 'duel' ? 'Дуэль · строго 1 на 1.' : 'Общий кубрик · от 2 до 8 игроков.'; 
   const me = state.players.find(p => p.id === state.meId);
-  $('playerColorOptions').innerHTML = (state.colorOptions || []).map(color =>
-    `<button type="button" class="player-color-swatch ${color.id === me?.colorId ? 'is-selected' : ''}" data-color-id="${escapeHTML(color.id)}" style="--swatch-color:${escapeHTML(color.hex)}" aria-label="${escapeHTML(color.name)}" title="${escapeHTML(color.name)}" ${!color.available ? 'disabled' : ''}><span></span></button>`
-  ).join('');
+  $('playerColorOptions').innerHTML = `<span class="rating-color-chip" style="--rating-color:${escapeHTML(me?.color || '#42e58b')}">${escapeHTML(me?.ratingColorName || 'Зелёный')} · ${Number(me?.duelRating ?? me?.groupRating ?? 0)} рейтинга</span>`;
   const playerMarkup = p => {
     const avatar = p.photoUrl ? `<img src="${escapeHTML(p.photoUrl)}" alt="">` : (p.isBot ? '◈' : escapeHTML(p.name.slice(0,1).toUpperCase()));
-    const streak = p.currentStreak >= 2 ? `<span class="player-streak streak-level-${Math.min(p.currentStreak, 10)} streak-color-${['blue','red','green'].includes(p.streakStyle) ? p.streakStyle : 'blue'}" style="--streak-power:${Math.min(10,p.currentStreak)}">✦ ×${p.currentStreak}</span>` : '';
+    const streak = p.currentStreak >= 2 ? `<span class="player-streak streak-level-${Math.min(p.currentStreak, 10)} streak-color-${['green','blue','purple','orange','cyan','gold'].includes(p.streakStyle) ? p.streakStyle : 'green'} element-${p.element || 'fire'}" style="--streak-power:${Math.min(10,p.currentStreak)}">${({fire:'🔥',water:'💧',earth:'🪨',air:'🌪️'})[p.element || 'fire']} ×${p.currentStreak}</span>` : '';
     const previousCount = previousState?.players?.find(old => old.id === p.id)?.handCount;
     const gained = previousCount !== undefined && p.handCount > previousCount;
     const backs = state.phase === 'playing' && p.id !== state.meId && !p.eliminated ? `<div class="opponent-hand" aria-label="${p.handCount} карт на руке">${Array.from({length:Math.min(p.handCount,7)},(_,i)=>`<span class="mini-back" style="--back-index:${i}"><i>♠</i></span>`).join('')}<b>${p.handCount}</b></div>` : '';
@@ -982,6 +982,7 @@ function renderStats() {
   const makeBoard = (list, field) => list?.length ? list.map((p,i) => `<div class="stats-row"><b class="rank-num">${i+1}</b><span>${escapeHTML(p.name)}</span><strong>${p[field] || 0}</strong></div>`).join('') : '<div class="empty-stats">Пока нет завершённых матчей.</div>';
   $('duelLeaderboard').innerHTML = makeBoard(statsData.duelLeaderboard || statsData.leaderboard, 'duelRating');
   $('groupLeaderboard').innerHTML = makeBoard(statsData.groupLeaderboard || [], 'groupRating');
+  $('elementLeaderboard').innerHTML = (statsData.elementLeaderboard || []).map((item, index) => `<div class="stats-row element-rating-row"><span><b>${index + 1}.</b> ${item.symbol} ${escapeHTML(item.name)}</span><strong>${Number(item.rating || 0)} рейтинга</strong></div>`).join('') || '<div class="empty-stats">Рейтинг стихий появится после выбора стихии.</div>';
   $('friendsList').innerHTML = statsData.friends.length ? statsData.friends.map(p => `<div class="stats-row"><span>${escapeHTML(p.name)}</span><button class="mini-action" data-remove-friend="${p.profileId}">Убрать</button></div>`).join('') : '<div class="empty-stats">Добавляй соперников в друзья после игры.</div>';
   $('recentPlayers').innerHTML = statsData.recentPlayers.length ? `<div class="subhead">Недавние соперники</div>` + statsData.recentPlayers.map(p => `<div class="stats-row"><span>${escapeHTML(p.name)}</span><button class="mini-action" data-add-friend="${p.profileId}">＋ Друг</button></div>`).join('') : '';
   $('matchHistory').innerHTML = statsData.history.length ? statsData.history.map(h => `<div class="history-row"><div><b>${escapeHTML(h.winner)}</b> <span>— победитель</span><small>${new Date(h.date).toLocaleDateString('ru-RU')} · стол ${escapeHTML(h.roomCode)}</small></div><span>${h.players.length} игроков</span></div>`).join('') : '<div class="empty-stats">История появится после первой завершённой игры.</div>';

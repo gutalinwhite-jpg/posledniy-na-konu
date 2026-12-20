@@ -1832,3 +1832,27 @@ button:active { transform: translate3d(0,1px,0) scale(.985); }
 .mode-launch-btn.quick-launch{border-color:rgba(255,194,88,.42);background:linear-gradient(145deg,rgba(74,49,20,.96),rgba(22,22,25,.98))}
 .mode-launch-btn.quick-launch .mode-icon{color:#ffd36b;text-shadow:0 0 18px #ff9b2d}
 @media(max-width:720px){.mode-launchers{grid-template-columns:1fr}}
+
+/* Automatic rating-based player and streak colors */
+.player-streak.streak-color-purple,.streak-style-preview.streak-color-purple{color:#c39aff;text-shadow:0 0 10px #8b43ff,0 0 22px #8b43ff;box-shadow:inset 0 0 22px #8b43ff22,0 0 18px #8b43ff33}
+.player-streak.streak-color-orange,.streak-style-preview.streak-color-orange{color:#ffad62;text-shadow:0 0 10px #ff7b18,0 0 22px #ff7b18;box-shadow:inset 0 0 22px #ff7b1822,0 0 18px #ff7b1833}
+.player-streak.streak-color-cyan,.streak-style-preview.streak-color-cyan{color:#70eaff;text-shadow:0 0 10px #16c9f4,0 0 22px #16c9f4;box-shadow:inset 0 0 22px #16c9f422,0 0 18px #16c9f433}
+.player-streak.streak-color-gold,.streak-style-preview.streak-color-gold{color:#ffe27a;text-shadow:0 0 10px #ffc928,0 0 22px #ffc928;box-shadow:inset 0 0 22px #ffc92822,0 0 18px #ffc92833}
+.rating-color-chip{display:inline-flex;align-items:center;padding:7px 12px;border:1px solid color-mix(in srgb,var(--rating-color) 65%,transparent);border-radius:999px;color:var(--rating-color);background:color-mix(in srgb,var(--rating-color) 12%,#081510);font-weight:800;font-size:11px;box-shadow:0 0 14px color-mix(in srgb,var(--rating-color) 22%,transparent)}
+.rating-color-note .player-color-label small{max-width:260px;white-space:normal}
+
+/* v33 — elemental teams and streak symbols */
+.element-rating-row { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.element-rating-row strong { color:#e7f2ff; white-space:nowrap; }
+.streak-element-symbol { position:absolute; z-index:0; left:50%; top:50%; transform:translate(-50%,-55%); font-size:clamp(58px,9vw,104px); line-height:1; filter:drop-shadow(0 0 14px var(--streak-player-color)) drop-shadow(0 0 28px var(--streak-player-color)); animation:elementStreakFloat .62s ease-in-out infinite alternate; }
+.streak-flash[data-element="water"] .streak-element-symbol { filter:drop-shadow(0 0 14px #55baff) drop-shadow(0 0 28px #168cff); animation:waterStreakPulse .8s ease-in-out infinite alternate; }
+.streak-flash[data-element="earth"] .streak-element-symbol { filter:drop-shadow(0 0 14px #a8c46a) drop-shadow(0 0 28px #668b36); animation:earthStreakPulse .9s ease-in-out infinite alternate; }
+.streak-flash[data-element="air"] .streak-element-symbol { filter:drop-shadow(0 0 14px #d8eaff) drop-shadow(0 0 28px #83caff); animation:airStreakPulse .7s ease-in-out infinite alternate; }
+.streak-flash[data-element="water"] .streak-flame-core,.streak-flash[data-element="earth"] .streak-flame-core,.streak-flash[data-element="air"] .streak-flame-core { display:none; }
+@keyframes elementStreakFloat { from { transform:translate(-50%,-48%) scale(.92) rotate(-5deg); } to { transform:translate(-50%,-58%) scale(1.08) rotate(5deg); } }
+@keyframes waterStreakPulse { from { transform:translate(-50%,-52%) scale(.88); opacity:.8; } to { transform:translate(-50%,-58%) scale(1.16); opacity:1; } }
+@keyframes earthStreakPulse { from { transform:translate(-50%,-50%) scale(.94) rotate(-4deg); } to { transform:translate(-50%,-56%) scale(1.08) rotate(4deg); } }
+@keyframes airStreakPulse { from { transform:translate(-50%,-48%) scale(.9) rotate(-12deg); } to { transform:translate(-50%,-60%) scale(1.14) rotate(12deg); } }
+.player-streak.element-water { color:#7bd4ff; text-shadow:0 0 9px #168cff,0 0 18px #168cff; }
+.player-streak.element-earth { color:#c6df87; text-shadow:0 0 9px #759b3e,0 0 18px #759b3e; }
+.player-streak.element-air { color:#e2f2ff; text-shadow:0 0 9px #83caff,0 0 18px #83caff; }
