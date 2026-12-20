@@ -539,7 +539,16 @@ $('handCards').addEventListener('click', e => {
   renderHand();
 });
 $('leaveRoomBtn').onclick = leaveMatch; $('leaveGameBtn').onclick = leaveMatch;
-$('drawBtn').onclick = () => { selected = []; SFX.play('click'); socket.emit('drawCards'); };
+$('drawBtn').onclick = () => requestDrawFromDeck();
+function requestDrawFromDeck() {
+  if (!state || !canDrawFromDeck(state)) return;
+  selected = []; SFX.play('draw'); socket.emit('drawCards');
+}
+function canDrawFromDeck(s) {
+  return Boolean(s.isMyTurn && s.phase === 'playing' && !s.hasDrawnThisTurn && !s.initialOpeningPending && !s.needsSuitChoice && !(s.mustCloseSeven && s.hasPlayableCard) && s.deckCount > 0);
+}
+$('deckPile').addEventListener('click', requestDrawFromDeck);
+$('deckPile').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && canDrawFromDeck(state || {})) { e.preventDefault(); requestDrawFromDeck(); } });
 $('passBtn').onclick = () => { selected = []; SFX.play('skip'); socket.emit('passTurn'); };
 $('clearBtn').onclick = () => { selected = []; selectedSuit = null; SFX.play('click'); renderHand(); };
 function selectionNeedsJackSuit() {
@@ -739,6 +748,12 @@ function render() {
   else $('feltTable').style.removeProperty('--round-winner-color');
   $('deckCountOnTable').textContent = state.deckCount;
   $('deckPile').classList.toggle('deck-empty', state.deckCount <= 0);
+  const deckCanDraw = canDrawFromDeck(state);
+  $('deckPile').classList.toggle('deck-draw-available', deckCanDraw);
+  $('deckPile').setAttribute('aria-disabled', String(!deckCanDraw));
+  $('deckPile').setAttribute('tabindex', deckCanDraw ? '0' : '-1');
+  $('deckPile').setAttribute('role', 'button');
+  $('deckPile').setAttribute('aria-label', deckCanDraw ? 'Взять карту из колоды' : 'Сейчас нельзя брать карту');
   $('phaseLabel').textContent = state.phase === 'lobby' ? 'ОЖИДАНИЕ ИГРОКОВ' : state.phase === 'playing' ? 'ИДЁТ ПАРТИЯ' : state.phase === 'roundEnd' ? 'РАУНД ЗАВЕРШЁН' : 'МАТЧ ЗАВЕРШЁН';
   const top = state.discard[0]; $('discardStack').innerHTML = top ? cardHTML(top) : '<div class="empty-pile">Стол ждёт<br>первую карту</div>';
   const lastMovePanel = $('lastMovePanel');
@@ -859,7 +874,7 @@ function renderHand() {
     lastHandRenderKey = handKey;
   }
   if (newlyDrawnCardIds.size) setTimeout(() => newlyDrawnCardIds.clear(), 650);
-  $('handCount').textContent = `${state.hand.length} карт`; $('drawBtn').disabled = !state.isMyTurn || state.phase !== 'playing' || state.hasDrawnThisTurn || state.initialOpeningPending || state.needsSuitChoice || state.mustCloseSeven && state.hasPlayableCard; $('passBtn').disabled = !state.isMyTurn || state.phase !== 'playing' || !state.hasDrawnThisTurn || state.mustCloseSeven;
+  $('handCount').textContent = `${state.hand.length} карт`; $('drawBtn').disabled = !canDrawFromDeck(state); $('drawBtn').classList.add('hidden'); $('passBtn').disabled = !state.isMyTurn || state.phase !== 'playing' || !state.hasDrawnThisTurn || state.mustCloseSeven;
   $('playBtn').disabled = !state.isMyTurn || state.phase !== 'playing' || !selected.length; $('clearBtn').disabled = !selected.length;
   $('handHint').textContent = state.needsSuitChoice ? 'Валет уже на столе — выбери масть.' : state.mustCloseSeven ? 'Ты обязан закрыть семёрку. Если подходящей карты нет, добирай до подходящей.' : state.initialOpeningPending ? 'Первый ход: обязательно начни со старшей бубны. Её можно дополнить парными картами; добор недоступен.' : state.isMyTurn ? (state.hasPlayableCard ? (state.hasDrawnThisTurn ? 'После добора можешь сыграть карту или пропустить ход.' : 'Есть чем ходить: сыграй карту или добери одну, а затем сможешь сыграть либо пропустить.') : (state.hasDrawnThisTurn ? 'После добора можешь пропустить ход.' : 'Ходить нечем — сначала обязательно возьми одну карту. После добора можно сыграть или пропустить.')) : 'Ожидай своей очереди';
 }

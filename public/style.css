@@ -1307,3 +1307,17 @@ body{background:radial-gradient(ellipse at 18% 0%,#28334a 0,transparent 38%),rad
 .ready-counter{margin:8px 0 2px;color:#c8f169;font:700 11px 'DM Mono';letter-spacing:1.4px;text-align:center}
 #nextRoundBtn:disabled{opacity:1;background:#334637;color:#c8f169;border:1px solid #6b8d69;cursor:default;transform:none}
 #nextRoundBtn:disabled span{font-size:10px;letter-spacing:.8px}
+
+
+/* Q_v8: чистый индикатор хода и добор нажатием на колоду */
+body.in-game .suit-indicator{display:none!important}
+.turn-banner::before,.turn-banner::after{content:none!important;display:none!important}
+body.in-game .turn-banner{isolation:isolate;z-index:8;line-height:1.2;min-height:26px;display:flex;align-items:center;justify-content:center;letter-spacing:.04em}
+.deck-pile{cursor:default;transition:filter .2s ease,transform .2s ease,opacity .2s ease;touch-action:manipulation}
+.deck-pile.deck-draw-available{cursor:pointer;filter:drop-shadow(0 0 7px #c8f169aa) drop-shadow(0 0 17px #9eea6a88);animation:deckReadyPulse 1.7s ease-in-out infinite}
+.deck-pile.deck-draw-available:hover{transform:translateY(-50%) scale(1.055)}
+.deck-pile.deck-draw-available:active{transform:translateY(-50%) scale(.96)}
+.deck-pile.deck-draw-available .deck-card{border-color:#dff5a2;box-shadow:inset 0 0 0 3px #14281d,inset 0 0 0 4px #d5ef8c,0 0 12px #b5f17888}
+.deck-pile:focus-visible{outline:2px solid #d9f59a;outline-offset:7px;border-radius:9px}
+@keyframes deckReadyPulse{0%,100%{filter:drop-shadow(0 0 5px #c8f16977) drop-shadow(0 0 12px #9eea6a55)}50%{filter:drop-shadow(0 0 10px #d9ff9c) drop-shadow(0 0 23px #9eea6acc)}}
+@media(prefers-reduced-motion:reduce){.deck-pile.deck-draw-available{animation:none!important}}
