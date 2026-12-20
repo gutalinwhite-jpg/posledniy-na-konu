@@ -174,11 +174,18 @@ function canPlayForPlayer(player, card, top, activeSuit) {
 function validateSequence(room, player, ids, declaredSuit) {
   if (!Array.isArray(ids) || !ids.length || ids.length > player.hand.length) return { error: 'Выберите карты для хода.' };
   if (new Set(ids).size !== ids.length) return { error: 'Одна карта выбрана несколько раз.' };
-  const cards = ids.map(cid => player.hand.find(c => c.id === cid));
+  let cards = ids.map(cid => player.hand.find(c => c.id === cid));
   if (cards.some(c => !c)) return { error: 'Одна из карт не найдена в вашей руке.' };
   let virtualTop = topCard(room), activeSuit = room.activeSuit || virtualTop?.suit || null;
   const freeOpening = Boolean(room.freeOpeningTurn && room.players[room.currentIndex]?.id === player.id);
   const firstOpening = Boolean(room.initialOpeningPending && room.openingPlayerId === player.id);
+  // Порядок кликов не должен мешать обязательной стартовой карте: сервер сам ставит
+  // старшую бубну первой, если она выбрана в составе группы.
+  if (firstOpening && room.openingCardId) {
+    const openingIndex = cards.findIndex(c => c.id === room.openingCardId);
+    if (openingIndex < 0) return { error: 'Первой картой необходимо выбрать старшую бубну.' };
+    if (openingIndex > 0) cards = [cards[openingIndex], ...cards.slice(0, openingIndex), ...cards.slice(openingIndex + 1)];
+  }
   // pendingNines — сколько девяток-проводников ещё ждут проведённую карту.
   // Через любую девятку можно провести карту любой масти.
   // 9♠ дополнительно кладётся на любую масть.
