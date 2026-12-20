@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101510"><script src="https://telegram.org/js/telegram-web-app.js"></script><title>Bridge Icon — карточная игра</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar"><div class="brand-mark">♠</div><div><div class="brand-title">BRIDGE ICON</div><div class="brand-sub">Фэнтези-карточная игра · 36 карт</div></div><div class="top-spacer"></div><button id="sfxMuteBtn" class="stats-top-btn sfx-mute-btn" type="button" title="Звук">🔊 Звук</button><button id="profileBtn" class="stats-top-btn">◉ Профиль</button><button id="statsBtn" class="stats-top-btn">♛ Статистика</button><div class="connection" id="connection">Подключение…</div></header>
+    <main>
+      <section id="lobbyScreen" class="lobby-screen">
+        <div class="join-panel"><div class="brand-wordmark">BRIDGE <span>ICON</span></div><div class="panel-kicker">ВЫБЕРИ РЕЖИМ ИГРЫ</div><div id="telegramBadge" class="telegram-badge hidden">✈ ИГРА В TELEGRAM</div><label for="playerName">Твоё имя</label><input id="playerName" maxlength="18" placeholder="Например, Сергей" value="Игрок"><div class="mode-launchers"><button class="primary-btn mode-launch-btn duel-launch" id="playDuelBtn" type="button"><span class="mode-icon">⚔</span><b>Рейтинг 1х1</b><small>Дуэль · отдельный рейтинг</small></button><button class="primary-btn mode-launch-btn kubrik-launch" id="playKubrikBtn" type="button"><span class="mode-icon">♜</span><b>Групповой рейтинг</b><small>2–8 игроков · отдельный рейтинг</small></button><button class="primary-btn mode-launch-btn quick-launch" id="playQuickBtn" type="button"><span class="mode-icon">⚡</span><b>Быстрая игра</b><small>Быстрый вход в общий кубрик</small></button></div><div class="splitter"><span></span>ИЛИ<span></span></div><label for="roomCode">Код комнаты</label><div class="join-row"><input id="roomCode" maxlength="6" placeholder="ABC123"><button class="secondary-btn" id="joinBtn">Войти</button></div><div class="fineprint">Бесплатно · Без регистрации · 2–8 участников</div></div>
+        <div class="rules-strip"><div><b>36</b><span>карты в колоде</span></div><div><b>5</b><span>карт на руке</span></div><div><b>121</b><span>безопасный предел</span></div><div><b>8</b><span>игроков за столом</span></div></div>
+      </section>
+      <section id="roomScreen" class="room-screen hidden">
+        <div class="room-heading"><div><div class="panel-kicker">ИГРОВАЯ КОМНАТА</div><h2>Стол <span id="roomCodeLabel">------</span></h2></div><div class="room-actions"><button id="inviteBtn" class="telegram-invite-btn">✈ Пригласить друзей</button><button id="copyCodeBtn" class="icon-btn">⧉ <span>Копировать код</span></button><button id="leaveRoomBtn" class="leave-room-btn">Покинуть матч</button></div></div>
+        <div id="lobbyControls" class="lobby-controls"><div class="invite-note" id="modeNote">Общий кубрик · от 2 до 8 игроков. Пригласи друзей или добавь компьютерных соперников.</div><div class="player-color-picker rating-color-note"><div class="player-color-label"><b>ЦВЕТ ПО РЕЙТИНГУ</b><small>назначается автоматически и меняется при росте рейтинга</small></div><div id="playerColorOptions" class="player-color-options" aria-live="polite">Автоматически</div></div><div class="bot-add-controls"><label for="botDifficulty">Сложность бота</label><select id="botDifficulty" class="mode-select"><option value="easy">Новичок</option><option value="normal" selected>Опытный</option><option value="hard">Мастер</option></select><button id="addBotBtn" class="secondary-btn">＋ Посадить бота</button></div><button id="startBtn" class="primary-btn">Начать игру <span>→</span></button></div>
+        <div class="game-layout">
+          <aside class="players-panel"><div class="section-label">ЗА СТОЛОМ <span id="playerCount">0/8</span></div><div id="playersList" class="players-list"></div></aside>
+          <section class="table-area">
+            <div class="table-status"><span id="phaseLabel">ОЖИДАНИЕ ИГРОКОВ</span><span id="deckLabel">КОЛОДА —</span></div>
+            <div class="felt-table" id="feltTable"><button id="leaveGameBtn" class="leave-room-btn leave-game-floating">Покинуть матч</button><div class="table-glow"></div><div id="tableSeats" class="table-seats" aria-label="Игроки за столом"></div><div id="lastMovePanel" class="last-move-panel hidden" aria-live="polite"></div><div id="tableFog" class="table-fog" aria-hidden="true"></div><div id="streakFlash" class="streak-flash" aria-live="polite"></div><div id="impactFlash" class="impact-flash" aria-live="polite"></div><div id="tableChatOverlay" class="table-chat-overlay hidden" aria-live="polite"></div><div class="deck-pile" id="deckPile" aria-label="Колода" role="button" tabindex="-1"><span class="deck-card deck-card-back"></span><span class="deck-card deck-card-back"></span><span class="deck-card deck-card-back"></span><b id="deckCountOnTable">36</b></div><div class="discard-stack" id="discardStack"><div class="empty-pile">Стол ждёт<br>первую карту</div></div><div class="suit-indicator" id="suitIndicator">♣</div><div class="table-center-text" id="tableMessage">Ожидаем начало игры</div><div class="turn-banner hidden" id="turnBanner"></div><div id="roundEndPanel" class="round-end hidden"><div class="panel-kicker">РАУНД ЗАВЕРШЁН</div><h2 id="roundEndTitle">Раунд окончен</h2><div id="roundEndText"></div><div id="roundCountdown" class="round-countdown">Ожидаем подтверждения игроков</div><button id="nextRoundBtn" class="primary-btn">ГОТОВО <span>→</span></button></div></div>
+            <div class="hand-area"><div class="hand-heading"><div><div class="section-label">ТВОИ КАРТЫ</div><div class="hand-hint" id="handHint">Выбери карту для хода</div></div><div class="hand-count" id="handCount">0 карт</div></div><div id="handCards" class="hand-cards"></div><div class="action-row"><button id="drawBtn" class="secondary-btn" disabled>Взять 1 карту</button><button id="passBtn" class="secondary-btn" disabled>Пропустить</button><button id="playBtn" class="primary-btn" disabled>Сыграть выбранные <span>→</span></button><button id="clearBtn" class="text-btn">Сбросить выбор</button></div><div id="suitPicker" class="suit-picker hidden"><span>ЗАКАЗАТЬ МАСТЬ</span><button data-suit="hearts">♥</button><button data-suit="diamonds">♦</button><button data-suit="clubs">♣</button><button data-suit="spades">♠</button></div>
+            </div>
+          </section>
+          <aside class="log-panel"><div class="section-label">ИСТОРИЯ ПАРТИИ</div><div id="gameLog" class="game-log"></div></aside>
+        </div>
+        <section class="game-chat" id="gameChat" aria-label="Чат комнаты"><form id="chatForm" class="chat-form"><input id="chatInput" maxlength="240" autocomplete="off" placeholder="Написать сообщение…"><button type="submit">Отправить</button></form></section>
+        <div id="eliminationFlash" class="elimination-flash hidden" aria-live="assertive"></div>
+      </section>
+    </main>
+    <div id="quickProfileModal" class="stats-modal hidden" role="dialog" aria-modal="true" aria-labelledby="quickProfileName">
+      <div class="stats-card quick-profile-card"><div class="stats-head"><div class="panel-kicker">ИГРОК ЗА СТОЛОМ</div><button id="closeQuickProfileBtn" class="icon-btn">✕</button></div><div class="profile-hero"><div id="quickProfileAvatar" class="profile-avatar">♠</div><div><h3 id="quickProfileName">Игрок</h3><div id="quickProfileBio" class="profile-bio"></div></div></div><div id="quickProfileStats" class="my-stats"></div><button id="quickProfileOpenBtn" class="primary-btn">Перейти в профиль <span>→</span></button></div>
+    </div>
+    <div id="profileModal" class="stats-modal hidden" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
+      <div class="stats-card profile-card">
+        <div class="stats-head"><div><div class="panel-kicker">ИГРОВОЙ ПРОФИЛЬ</div><h2 id="profileTitle">Профиль игрока</h2></div><button id="closeProfileBtn" class="icon-btn">✕</button></div>
+        <div class="profile-hero"><div id="profileAvatar" class="profile-avatar">♠</div><div><h3 id="profileName">Игрок</h3><div id="profileTelegram" class="profile-telegram"></div><p id="profileBio" class="profile-bio">Пока ничего не рассказал о себе.</p></div></div>
+        <div id="profileStats" class="my-stats"></div>
+        <div id="profileEdit" class="profile-edit"><div class="panel-kicker">НАСТРОЙКИ ПРОФИЛЯ</div><label for="profileNameInput">Имя / ник</label><input id="profileNameInput" maxlength="24" placeholder="Твой ник"><label for="profileBioInput">О себе · до 20 слов</label><textarea id="profileBioInput" maxlength="180" rows="2" placeholder="Напиши пару слов о себе"></textarea><label for="profileElementSelect">Твоя стихия</label><select id="profileElementSelect" class="profile-streak-select"><option value="fire">🔥 Огонь</option><option value="water">💧 Вода</option><option value="earth">🪨 Земля</option><option value="air">🌪️ Воздух</option></select><div class="fineprint">Твой рейтинг 1х1 и групповой рейтинг суммируются в общий рейтинг выбранной стихии. При смене стихии твой вклад перейдёт в новую команду.</div><label for="profileAvatarFile">Аватар</label><input id="profileAvatarFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif"><div class="rating-style-label">Цвет профиля и эффекта «Стрик» определяется автоматически по рейтингу</div><div class="streak-style-preview streak-color-green" id="streakStylePreview"><b>×2</b><span>СТРИК · 0+</span></div><div class="fineprint" id="avatarHint">В Telegram можно использовать фото профиля автоматически. Свой аватар можно загрузить здесь.</div><button id="saveProfileBtn" class="primary-btn">Сохранить профиль</button></div>
+      </div>
+    </div>
+    <div id="matchIntro" class="match-intro hidden" aria-live="polite"><div class="intro-kicker">ПОЕДИНОК НАЧИНАЕТСЯ</div><h2 id="introMode">ОБЩИЙ КУБРИК</h2><div id="introPlayers" class="intro-players"></div><div class="intro-footer">ПОСЛЕДНИЙ НА КОНУ</div></div>
+    <div id="statsModal" class="stats-modal hidden" role="dialog" aria-modal="true" aria-labelledby="statsTitle">
+      <div class="stats-card">
+        <div class="stats-head"><div><div class="panel-kicker">ТВОЙ ИГРОВОЙ ПРОФИЛЬ</div><h2 id="statsTitle">Статистика</h2></div><button id="closeStatsBtn" class="icon-btn">✕</button></div>
+        <div id="myStats" class="my-stats"></div>
+        <div class="stats-columns"><section><h3>⚔ Рейтинг 1х1</h3><div id="duelLeaderboard" class="stats-list"></div><h3>♜ Групповой рейтинг</h3><div id="groupLeaderboard" class="stats-list"></div><h3>🌌 Рейтинг стихий</h3><div id="elementLeaderboard" class="stats-list"></div></section><section><h3>👥 Друзья и соперники</h3><div id="friendsList" class="stats-list"></div><div id="recentPlayers" class="stats-list recent-list"></div></section></div>
+        <section class="history-section"><h3>📜 Последние партии</h3><div id="matchHistory" class="stats-list"></div></section>
+      </div>
+    </div>
+    <div id="toast" class="toast"></div>
+    <footer>BRIDGE ICON <span>Собери свою стратегию. Останься за столом.</span></footer>
+  </div>
+  <script src="/socket.io/socket.io.js"></script><script src="/app.js"></script>
+</body></html>
