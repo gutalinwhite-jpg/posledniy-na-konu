@@ -47,7 +47,7 @@ function defaultProfile(identityKey, user = {}, fallbackName = 'Игрок') {
     profileId: id(), identityKey,
     name: String([user.first_name, user.last_name].filter(Boolean).join(' ') || fallbackName).slice(0, 24),
     username: user.username || '', photoUrl: user.photo_url || '',
-    gamesPlayed: 0, wins: 0, roundWins: 0, maxStreak: 0, streakStyle: 'blue',
+    gamesPlayed: 0, wins: 0, roundWins: 0, maxStreak: 0, streakStyle: 'blue', duelRating: 0, groupRating: 0, duelGames: 0, groupGames: 0, duelWins: 0, groupWins: 0,
     friends: [], recentPlayers: []
   };
 }
@@ -61,7 +61,7 @@ function getProfile(identityKey, user = {}, fallbackName = 'Игрок') {
   return p;
 }
 function publicProfile(p) {
-  return { profileId: p.profileId, name: p.name, username: p.username, photoUrl: p.avatarUrl || p.photoUrl || '', bio: p.bio || '', rating: Number(p.rating || 0),
+  return { profileId: p.profileId, name: p.name, username: p.username, photoUrl: p.avatarUrl || p.photoUrl || '', bio: p.bio || '', rating: Number(p.rating || 0), duelRating: Number(p.duelRating ?? p.rating ?? 0), groupRating: Number(p.groupRating || 0), duelGames: Number(p.duelGames || 0), groupGames: Number(p.groupGames || 0), duelWins: Number(p.duelWins || 0), groupWins: Number(p.groupWins || 0),
     gamesPlayed: p.gamesPlayed || 0, wins: p.wins || 0, roundWins: p.roundWins || 0, maxStreak: p.maxStreak || 0, streakStyle: ['blue','red','green'].includes(p.streakStyle) ? p.streakStyle : 'blue' };
 }
 let saveTimer = null;
@@ -295,9 +295,17 @@ function recordMatch(room) {
     const profile = [...profiles.values()].find(x => x.profileId === p.profileId);
     if (!profile) continue;
     profile.gamesPlayed = (profile.gamesPlayed || 0) + 1;
-    profile.rating = (profile.rating || 0) + delta;
+    // Legacy profiles had one combined rating; preserve it as their 1v1 baseline.
+    if (!Number.isFinite(profile.duelRating)) profile.duelRating = Number(profile.rating || 0);
+    if (!Number.isFinite(profile.groupRating)) profile.groupRating = 0;
+    const ratingField = room.mode === 'duel' ? 'duelRating' : 'groupRating';
+    const gamesField = room.mode === 'duel' ? 'duelGames' : 'groupGames';
+    const winsField = room.mode === 'duel' ? 'duelWins' : 'groupWins';
+    profile[ratingField] = Number(profile[ratingField] ?? (room.mode === 'duel' ? profile.rating : 0)) + delta;
+    profile[gamesField] = (profile[gamesField] || 0) + 1;
+    profile.rating = Number(profile.duelRating || 0) + Number(profile.groupRating || 0);
     profile.ratingChange = delta;
-    if (place === 1) profile.wins = (profile.wins || 0) + 1;
+    if (place === 1) { profile.wins = (profile.wins || 0) + 1; profile[winsField] = (profile[winsField] || 0) + 1; }
     for (const other of room.players.filter(x => !x.isBot && x.profileId)) {
       const op = [...profiles.values()].find(x => x.profileId === other.profileId);
       addRecent(profile, op);
@@ -573,7 +581,7 @@ function viewFor(room, playerId) {
   const hasPlayableCard = Boolean(me && (room.initialOpeningPending && room.openingPlayerId === playerId ? (room.openingCardId ? me.hand.some(c => String(c.id) === String(room.openingCardId)) : me.hand.length > 0) : ((room.freeOpeningTurn && isMyTurn) || (currentTop && me.hand.some(c => canPlayForPlayer(me, c, currentTop, room.activeSuit))))));
   return {
     code: room.code, phase: room.phase, hostId: room.hostId, meId: playerId, mode: room.mode || 'kubrik',
-    players: room.players.map((p, index) => { const profile = p.profileId ? [...profiles.values()].find(x => x.profileId === p.profileId) : null; return { id: p.id, profileId: p.profileId || null, name: nameFor(p), username: p.username || '', photoUrl: profile ? (profile.avatarUrl || profile.photoUrl || '') : (p.photoUrl || ''), bio: profile?.bio || '', rating: profile?.rating || 0, gamesPlayed: profile?.gamesPlayed || 0, wins: profile?.wins || 0, roundWins: profile?.roundWins || 0, maxStreak: profile?.maxStreak || 0, streakStyle: profile?.streakStyle || 'blue', place: room.finalResults?.find(x => x.playerId === p.id)?.place || null, ratingChange: room.finalResults?.find(x => x.playerId === p.id)?.ratingChange ?? null, colorId: p.colorId, color: playerColor(p)?.hex || null, isBot: p.isBot, points: p.points, shieldHp: Number.isFinite(p.shieldHp) ? p.shieldHp : Math.max(1, 121 - (p.points || 0)), handCount: p.hand.length, eliminated: p.eliminated, readyNextRound: Boolean(p.readyNextRound), isCurrent: room.phase === 'playing' && index === room.currentIndex, currentStreak: room.streak?.playerId === p.id && room.players[room.currentIndex]?.id === p.id ? room.streak.count : 0 }; }),
+    players: room.players.map((p, index) => { const profile = p.profileId ? [...profiles.values()].find(x => x.profileId === p.profileId) : null; return { id: p.id, profileId: p.profileId || null, name: nameFor(p), username: p.username || '', photoUrl: profile ? (profile.avatarUrl || profile.photoUrl || '') : (p.photoUrl || ''), bio: profile?.bio || '', rating: profile?.rating || 0, duelRating: profile?.duelRating ?? profile?.rating ?? 0, groupRating: profile?.groupRating || 0, duelGames: profile?.duelGames || 0, groupGames: profile?.groupGames || 0, gamesPlayed: profile?.gamesPlayed || 0, wins: profile?.wins || 0, roundWins: profile?.roundWins || 0, maxStreak: profile?.maxStreak || 0, streakStyle: profile?.streakStyle || 'blue', place: room.finalResults?.find(x => x.playerId === p.id)?.place || null, ratingChange: room.finalResults?.find(x => x.playerId === p.id)?.ratingChange ?? null, colorId: p.colorId, color: playerColor(p)?.hex || null, isBot: p.isBot, points: p.points, shieldHp: Number.isFinite(p.shieldHp) ? p.shieldHp : Math.max(1, 121 - (p.points || 0)), handCount: p.hand.length, eliminated: p.eliminated, readyNextRound: Boolean(p.readyNextRound), isCurrent: room.phase === 'playing' && index === room.currentIndex, currentStreak: room.streak?.playerId === p.id && room.players[room.currentIndex]?.id === p.id ? room.streak.count : 0 }; }),
     hand: me ? me.hand.map(card => ({ ...publicCard(card), playable: Boolean(isMyTurn && (room.initialOpeningPending && room.openingPlayerId === playerId ? (!room.openingCardId || card.id === room.openingCardId || (me.hand.find(x => x.id === room.openingCardId)?.rank === card.rank) || (me.hand.find(x => x.id === room.openingCardId)?.rank === '9' && card.rank !== '9')) : (room.freeOpeningTurn || (currentTop && canPlayForPlayer(me, card, currentTop, room.activeSuit))))) })) : [], discard: room.discard.slice(-1).map(publicCard), activeSuit: room.activeSuit,
     deckCount: room.deck.length, log: room.log.slice(-24), roundWinner: room.roundWinner, champion: room.champion, roundSummary: room.roundSummary || null, roundEndsAt: room.roundEndsAt || null,
     colorOptions: PLAYER_COLORS.map(color => ({ ...color, available: !room.players.some(p => p.id !== playerId && p.colorId === color.id) })),
@@ -599,10 +607,13 @@ function attachPlayer(socket, room, player, reconnected = false) {
 }
 function statsFor(socket) {
   const p = profileForSocket(socket);
-  const leaderboard = [...profiles.values()].sort((a, b) => (b.rating || 0) - (a.rating || 0) || b.wins - a.wins || b.gamesPlayed - a.gamesPlayed).slice(0, 20).map(publicProfile);
+  const allProfiles = [...profiles.values()];
+  const leaderboard = allProfiles.sort((a, b) => (b.rating || 0) - (a.rating || 0) || b.wins - a.wins || b.gamesPlayed - a.gamesPlayed).slice(0, 20).map(publicProfile);
+  const duelLeaderboard = allProfiles.filter(x => (x.duelGames || x.gamesPlayed || 0) > 0).sort((a,b) => (b.duelRating ?? b.rating ?? 0) - (a.duelRating ?? a.rating ?? 0)).slice(0,20).map(publicProfile);
+  const groupLeaderboard = allProfiles.filter(x => (x.groupGames || 0) > 0).sort((a,b) => (b.groupRating || 0) - (a.groupRating || 0)).slice(0,20).map(publicProfile);
   const friends = (p.friends || []).map(fid => [...profiles.values()].find(x => x.profileId === fid)).filter(Boolean).map(publicProfile);
   const history = matchHistory.filter(m => m.players.some(x => x.profileId === p.profileId)).slice(0, 20);
-  socket.emit('statsData', { me: publicProfile(p), leaderboard, friends, recentPlayers: p.recentPlayers || [], history });
+  socket.emit('statsData', { me: publicProfile(p), leaderboard, duelLeaderboard, groupLeaderboard, friends, recentPlayers: p.recentPlayers || [], history });
 }
 
 function botDifficultyValue(value) { return ['easy','normal','hard'].includes(value) ? value : 'normal'; }
