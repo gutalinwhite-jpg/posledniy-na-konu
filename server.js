@@ -160,7 +160,16 @@ function recycle(room) {
   log(room, '♻ КОЛОДА ПЕРЕВЕРНУТА: сброс перемешан и возвращён в колоду. Счётчик тузов обнулён.');
   return true;
 }
-function drawOne(room, p) { recycle(room); if (!room.deck.length) return null; const c = room.deck.pop(); p.hand.push(c); return c; }
+function drawOne(room, p) {
+  recycle(room);
+  if (!room.deck.length) return null;
+  const c = room.deck.pop();
+  p.hand.push(c);
+  // Flip the discard pile immediately when the last stock card is taken.
+  // recycle() keeps the current top card on the table.
+  if (!room.deck.length) recycle(room);
+  return c;
+}
 function canPlaySingle(card, top, activeSuit) {
   // Валет ходит всегда. 9♠ — обычная девятка-проводник, но её можно положить на любую масть.
   if (card.rank === 'J') return true;
@@ -217,8 +226,10 @@ function validateSequence(room, player, ids, declaredSuit) {
       groupRank = null;
       continue;
     }
-    if (groupRank && c.rank === groupRank) { virtualTop = c; activeSuit = c.suit; continue; }
-    groupRank = null;
+    if (i > 0) {
+      if (groupRank && c.rank === groupRank) { virtualTop = c; activeSuit = c.suit; continue; }
+      return { error: 'Группой можно выкладывать только карты одного номинала. Для проведения через девятку сначала положите девятку.' };
+    }
     const isNine = c.rank === '9';
     // Валет — всегда. 9♠ — на любую масть. Остальные — по масти/номиналу.
     const playable = firstOpening && i === 0 ? (!room.openingCardId || String(c.id) === String(room.openingCardId)) : (freeOpening && i === 0 ? true : (c.rank === 'J' || isNinePlayable(c, activeSuit, virtualTop)));
@@ -226,6 +237,7 @@ function validateSequence(room, player, ids, declaredSuit) {
     if (!playable) return { error: 'Карты должны совпадать по масти или номиналу с верхней картой.' };
     if (c.rank === 'J') {
       jacks++;
+      groupRank = 'J';
       if (declaredSuit && SUITS.includes(declaredSuit)) activeSuit = declaredSuit;
       while (i + 1 < cards.length && cards[i + 1].rank === 'J') { i++; jacks++; virtualTop = cards[i]; }
     } else if (isNine) {
@@ -238,6 +250,7 @@ function validateSequence(room, player, ids, declaredSuit) {
       }
     }
     virtualTop = c; if (c.rank !== 'J') activeSuit = c.suit;
+    if (!isNine && !groupRank) groupRank = c.rank;
   }
   // Если игрок выложил всю руку, но цепочка девяток осталась незакрытой,
   // сервер автоматически доберёт карты из колоды и проведёт их через цепочку.
@@ -493,9 +506,18 @@ function applyPlay(room, player, ids, declaredSuit) {
   room.lastPlayedBy = player.id;
   const last = cards[cards.length - 1]; room.activeSuit = result.declaredSuit || last.suit;
   log(room, `${nameFor(player)} сыграл(а): ${cards.map(c => `${c.rank}${SUIT_SYMBOL[c.suit]}`).join(' ')}`);
-  if (result.forcedNineClose) return resolveForcedNineClose(room, player, cards, previousStreak);
-  if (result.jacks > 0 && !result.declaredSuit && player.hand.length) { room.pendingJackChoice = { playerId: player.id, cards, previousStreak }; return { ok: true, needsSuitChoice: true }; }
-  return resolvePlacedPlay(room, player, cards, previousStreak);
+  if (result.forcedNineClose) {
+    const outcome = resolveForcedNineClose(room, player, cards, previousStreak);
+    if (!room.deck.length) recycle(room);
+    return outcome;
+  }
+  if (result.jacks > 0 && !result.declaredSuit && player.hand.length) {
+    room.pendingJackChoice = { playerId: player.id, cards, previousStreak };
+    return { ok: true, needsSuitChoice: true };
+  }
+  const outcome = resolvePlacedPlay(room, player, cards, previousStreak);
+  if (!room.deck.length) recycle(room);
+  return outcome;
 }
 
 function startRound(room) {
@@ -787,6 +809,7 @@ io.on('connection', socket => {
     room.pendingJackChoice = null; room.activeSuit = suit;
     log(room, `${nameFor(player)} выбрал(а) масть ${SUIT_NAME[suit]}.`);
     resolvePlacedPlay(room, player, pending.cards, pending.previousStreak);
+    if (!room.deck.length) recycle(room);
     broadcast(room); room.lastPlayedCards = null; room.lastPlayedBy = null; scheduleBot(room);
   });
   socket.on('drawCards', () => {
