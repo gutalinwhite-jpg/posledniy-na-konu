@@ -162,13 +162,17 @@ function recycle(room) {
 }
 function drawOne(room, p) { recycle(room); if (!room.deck.length) return null; const c = room.deck.pop(); p.hand.push(c); return c; }
 function canPlaySingle(card, top, activeSuit) {
-  // Валет ходит всегда. 9♠ кладётся на любую масть. Остальные девятки — только по масти/номиналу.
+  // Валет ходит всегда. 9♠ — обычная девятка-проводник, но её можно положить на любую масть.
   if (card.rank === 'J') return true;
   if (card.rank === '9' && card.suit === 'spades') return true;
+  if (!top) return true;
   return card.suit === activeSuit || card.rank === top.rank;
 }
 function canPlayForPlayer(player, card, top, activeSuit) {
-  // Через любую девятку можно провести карту любой масти — достаточно иметь хотя бы одну не-девятку.
+  // 9♠ нельзя блокировать проверкой наличия карты для закрытия цепочки:
+  // если рука состоит из девяток/не хватает закрывающих карт, срабатывает авто-добор из колоды.
+  if (card.rank === '9' && card.suit === 'spades') return true;
+  // Для остальных девяток сохраняется проверка возможности продолжить провод.
   return canPlaySingle(card, top, activeSuit) && (card.rank !== '9' || player.hand.some(other => other.id !== card.id && other.rank !== '9'));
 }
 function validateSequence(room, player, ids, declaredSuit) {
@@ -191,7 +195,7 @@ function validateSequence(room, player, ids, declaredSuit) {
   // 9♠ дополнительно кладётся на любую масть.
   let pendingNines = 0; let jacks = 0; let groupRank = null;
   const isNinePlayable = (card, suit, top) =>
-    (card.rank === '9' && card.suit === 'spades') || card.suit === suit || card.rank === top.rank;
+    (card.rank === '9' && card.suit === 'spades') || !top || card.suit === suit || card.rank === top.rank;
   for (let i = 0; i < cards.length; i++) {
     const c = cards[i];
     if (pendingNines > 0) {
