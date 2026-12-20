@@ -569,11 +569,48 @@ function statsFor(socket) {
   const history = matchHistory.filter(m => m.players.some(x => x.profileId === p.profileId)).slice(0, 20);
   socket.emit('statsData', { me: publicProfile(p), leaderboard, friends, recentPlayers: p.recentPlayers || [], history });
 }
+
+function botDifficultyValue(value) { return ['easy','normal','hard'].includes(value) ? value : 'normal'; }
+function chooseBotCard(room, player, top) {
+  const difficulty = botDifficultyValue(player.botDifficulty);
+  const legal = player.hand.filter(c => canPlayForPlayer(player, c, top, room.activeSuit));
+  if (!legal.length) return null;
+  if (difficulty === 'easy') return legal[Math.floor(Math.random() * legal.length)];
+  const rankCost = { '6': 1, '7': 5, '8': 2, '9': 4, '10': 3, J: 7, Q: 3, K: 6, A: 7 };
+  const effectValue = { '7': 4, '8': 3, '9': 2, J: 4, Q: 3, K: 4, A: 4 };
+  const opponents = room.players.filter(x => !x.eliminated && x.id !== player.id);
+  const urgent = opponents.some(x => x.hand.length <= 2);
+  const suitCounts = Object.fromEntries(SUITS.map(s => [s, player.hand.filter(c => c.suit === s).length]));
+  const scored = legal.map(card => {
+    let score = (effectValue[card.rank] || 0) * (urgent ? 1.8 : 1) - (rankCost[card.rank] || 0) * (difficulty === 'hard' ? 0.9 : 0.45);
+    score += suitCounts[card.suit] * (difficulty === 'hard' ? 1.15 : 0.45);
+    if (card.rank === '9' && card.suit === 'spades') score += 1.8;
+    if (card.rank === 'J') score += difficulty === 'hard' ? 1.2 : 0.4;
+    if (card.rank === 'A' && opponents.length) score += opponents.some(x => x.hand.length <= 3) ? 2 : 0.5;
+    if (difficulty === 'hard') {
+      const remaining = player.hand.filter(c => c.id !== card.id);
+      const bestFollowUp = remaining.reduce((best, c) => {
+        const compatible = c.rank === 'J' || (c.rank === '9' && c.suit === 'spades') || c.suit === card.suit || c.rank === card.rank;
+        if (!compatible) return best;
+        return Math.max(best, (effectValue[c.rank] || 0) - (rankCost[c.rank] || 0) * 0.35 + (suitCounts[c.suit] || 0) * 0.2);
+      }, 0);
+      score += bestFollowUp * 0.65;
+      // Сильный бот старается не оставлять в руке одиночные масти.
+      if (suitCounts[card.suit] === 1 && remaining.length > 1) score -= 1.1;
+    }
+    return { card, score };
+  });
+  scored.sort((a,b) => b.score - a.score);
+  if (difficulty === 'normal' && scored.length > 1 && Math.random() < 0.28) return scored[1].card;
+  if (difficulty === 'hard' && scored.length > 1 && Math.random() < 0.08) return scored[1].card;
+  return scored[0].card;
+}
+
 function botTurn(room) {
   if (room.phase !== 'playing') return;
   const p = room.players[room.currentIndex]; if (!p || !p.isBot) return;
   let top = topCard(room);
-  let chosen = room.initialOpeningPending && room.openingPlayerId === p.id ? (room.openingCardId ? p.hand.find(c => String(c.id) === String(room.openingCardId)) : p.hand[0]) : (room.freeOpeningTurn && room.players[room.currentIndex]?.id === p.id ? p.hand[0] : p.hand.find(c => canPlayForPlayer(p, c, top, room.activeSuit)));
+  let chosen = room.initialOpeningPending && room.openingPlayerId === p.id ? (room.openingCardId ? p.hand.find(c => String(c.id) === String(room.openingCardId)) : chooseBotCard(room, p, top)) : (room.freeOpeningTurn && room.players[room.currentIndex]?.id === p.id ? chooseBotCard(room, p, top) : chooseBotCard(room, p, top));
   if (room.pendingSevenFinisherId) {
     while (!chosen) { const extra = drawOne(room, p); if (!extra) break; top = topCard(room); chosen = p.hand.find(c => canPlayForPlayer(p, c, top, room.activeSuit)); }
     if (chosen) room.hasDrawnThisTurn = false;
@@ -619,11 +656,11 @@ function botTurn(room) {
   let ids = [chosen.id];
   // Через любую девятку можно провести карту любой масти.
   if (chosen.rank === '9') {
-    const conducted = p.hand.find(c => c.id !== chosen.id && c.rank !== '9');
+    const conducted = p.hand.filter(c => c.id !== chosen.id && c.rank !== '9').sort((a,b) => (a.rank === chosen.rank ? -1 : 0) - (b.rank === chosen.rank ? -1 : 0))[0];
     if (conducted) ids.push(conducted.id);
   }
   if (!['9', 'J'].includes(chosen.rank)) ids = ids.concat(p.hand.filter(c => c.id !== chosen.id && c.rank === chosen.rank).map(c => c.id));
-  const declared = chosen.rank === 'J' ? (room.activeSuit || 'hearts') : null;
+  const declared = chosen.rank === 'J' ? (SUITS.slice().sort((a,b) => (p.hand.filter(c => c.id !== chosen.id && c.suit === b).length - p.hand.filter(c => c.id !== chosen.id && c.suit === a).length))[0] || 'hearts') : null;
   const result = applyPlay(room, p, ids, declared);
   if (!result.ok) {
     // Не теряем добор и не создаём скрытый пропуск: фиксируем причину и передаём ход.
@@ -690,7 +727,8 @@ io.on('connection', socket => {
     const room = roomOf(socket); if (!room || room.phase !== 'lobby' || room.hostId !== socket.data.playerId) return;
     if (room.players.length >= (room.mode === 'duel' ? 2 : 8)) return socket.emit('errorMessage', room.mode === 'duel' ? 'В дуэли максимум два участника.' : 'Максимум 8 участников.');
     const names = ['Бот Алекс', 'Бот Мира', 'Бот Макс', 'Бот Луна', 'Бот Ник', 'Бот Ева'];
-    room.players.push({ id: id(), socketId: null, name: names[Math.floor(Math.random() * names.length)], hand: [], points: 0, shieldHp: 121, eliminated: false, isBot: true, streak: 0 }); broadcast(room);
+    const difficulty = botDifficultyValue(arguments[0]?.difficulty);
+    room.players.push({ id: id(), socketId: null, name: names[Math.floor(Math.random() * names.length)], hand: [], points: 0, shieldHp: 121, eliminated: false, isBot: true, botDifficulty: difficulty, streak: 0 }); broadcast(room);
   });
   socket.on('chooseColor', ({ colorId } = {}) => {
     const room = roomOf(socket); if (!room || room.phase !== 'lobby') return;
