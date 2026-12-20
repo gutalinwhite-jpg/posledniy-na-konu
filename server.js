@@ -393,10 +393,13 @@ function resolvePlacedPlay(room, player, cards, previousStreak) {
   // определяется исключительно верхней (последней выложенной) картой.
   const hasSingleSkip = last.rank === '6' || last.rank === '8' || (last.rank === 'K' && last.suit === 'spades');
   const newAces = cards.filter(c => c.rank === 'A').length;
-  room.acesPlayed = (room.acesPlayed || 0) + newAces;
-  // Туз на верхней позиции всегда активирует пропуск круга, в том числе
-  // первый туз после начала раунда или переворота колоды.
-  const aceSkipActive = last.rank === 'A';
+  const acesBeforePlay = room.acesPlayed || 0;
+  // Первый туз после раздачи или переворота колоды не пропускает ход.
+  // Если в одной группе выложено несколько тузов, эффект дают все, кроме первого.
+  const activeAcesInPlay = Math.max(0, newAces - (acesBeforePlay === 0 ? 1 : 0));
+  room.acesPlayed = acesBeforePlay + newAces;
+  // Как и остальные эффекты конца хода, эффект туза зависит от верхней карты.
+  const aceSkipActive = last.rank === 'A' && activeAcesInPlay > 0;
   const skipCount = (hasSingleSkip ? 1 : 0) + (aceSkipActive ? Math.max(0, aliveCount(room) - 1) : 0);
   const targetIdx = nextAliveIndex(room, room.currentIndex, 1), target = room.players[targetIdx];
   for (let i = 0; i < drawCount; i++) if (!drawOne(room, target)) break;
@@ -451,8 +454,12 @@ function resolveForcedNineClose(room, player, playedCards, previousStreak) {
   const endCard = allCards[allCards.length - 1];
   const hasSingleSkip = endCard.rank === '6' || endCard.rank === '8' || (endCard.rank === 'K' && endCard.suit === 'spades');
   const newAces = allCards.filter(c => c.rank === 'A').length;
-  room.acesPlayed = (room.acesPlayed || 0) + newAces;
-  const aceSkipActive = endCard.rank === 'A';
+  const acesBeforePlay = room.acesPlayed || 0;
+  // Первый туз цепочки после начала раунда/переворота колоды без пропуска;
+  // последующие тузы в этой же цепочке уже сохраняют обычный эффект.
+  const activeAcesInPlay = Math.max(0, newAces - (acesBeforePlay === 0 ? 1 : 0));
+  room.acesPlayed = acesBeforePlay + newAces;
+  const aceSkipActive = endCard.rank === 'A' && activeAcesInPlay > 0;
   const target = room.players[nextAliveIndex(room, room.currentIndex, 1)];
   for (let i = 0; i < drawCount; i++) if (!drawOne(room, target)) break;
   if (drawCount) log(room, `${nameFor(target)} получает ${drawCount} карт из-за дебафов автоматических карт.`);
