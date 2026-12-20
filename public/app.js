@@ -840,13 +840,13 @@ function render() {
   };
   $('playersList').innerHTML = state.players.map(p => {
     const v = playerMarkup(p);
-    return `<div class="player-row ${p.isCurrent ? 'current' : ''} ${p.eliminated ? 'out' : ''} ${v.gained ? 'cards-gained' : ''}" style="--player-color:${escapeHTML(p.color || '#87ffd0')}"><div class="shield-avatar-wrap shield-stage-${Math.min(6,Math.floor((121-Math.max(0,p.shieldHp ?? 121))/20))}" style="--shield-color:${escapeHTML(p.color || '#87ffd0')};--shield-hp:${Math.max(0, p.shieldHp ?? 121)}"><button class="player-avatar profile-click" data-profile-id="${p.profileId || ''}">${v.avatar}</button><span class="shield-ring"></span><small class="shield-hp-label">${Math.max(0,p.shieldHp ?? 121)} HP</small></div><div class="player-main"><div class="player-name">${escapeHTML(p.name)} ${p.id === state.meId ? '<small>(ты)</small>' : ''} ${v.streak}</div><div class="player-meta">${p.eliminated ? 'ВЫБЫЛ' : p.isBot ? 'КОМПЬЮТЕР' : state.phase === 'roundEnd' ? (p.readyNextRound ? 'ГОТОВ К РАУНДУ' : 'ОЖИДАЕТ') : p.isCurrent ? 'ХОДИТ СЕЙЧАС' : `${p.handCount} карт`} · макс. стрик ${p.maxStreak || 0}</div></div>${v.backs}<div class="player-score">${p.points} оч.</div></div>`;
+    return `<div class="player-row element-${p.element || 'fire'} ${p.isCurrent ? 'current' : ''} ${p.eliminated ? 'out' : ''} ${v.gained ? 'cards-gained' : ''}" style="--player-color:${escapeHTML(p.color || '#87ffd0')}"><div class="shield-avatar-wrap shield-stage-${Math.min(6,Math.floor((121-Math.max(0,p.shieldHp ?? 121))/20))}" style="--shield-color:${escapeHTML(p.color || '#87ffd0')};--shield-hp:${Math.max(0, p.shieldHp ?? 121)}"><button class="player-avatar profile-click" data-profile-id="${p.profileId || ''}">${v.avatar}</button><span class="shield-ring"></span><small class="shield-hp-label">${Math.max(0,p.shieldHp ?? 121)} HP</small></div><div class="player-main"><div class="player-name">${escapeHTML(p.name)} ${p.id === state.meId ? '<small>(ты)</small>' : ''} ${v.streak}</div><div class="player-meta">${p.eliminated ? 'ВЫБЫЛ' : p.isBot ? 'КОМПЬЮТЕР' : state.phase === 'roundEnd' ? (p.readyNextRound ? 'ГОТОВ К РАУНДУ' : 'ОЖИДАЕТ') : p.isCurrent ? 'ХОДИТ СЕЙЧАС' : `${p.handCount} карт`} · макс. стрик ${p.maxStreak || 0}</div></div>${v.backs}<div class="player-score">${p.points} оч.</div></div>`;
   }).join('');
   const opponents = state.players.filter(p => p.id !== state.meId && !p.eliminated);
   const seatClasses = ['seat-top-left','seat-top','seat-top-right','seat-right','seat-bottom-right','seat-bottom-left','seat-left'];
   $('tableSeats').innerHTML = !['roundEnd','finished'].includes(state.phase) ? opponents.map((p,i) => {
     const v = playerMarkup(p);
-    return `<div class="table-seat ${seatClasses[i % seatClasses.length]} ${p.isCurrent ? 'seat-active' : ''} ${v.gained ? 'seat-gained' : ''}" style="--player-color:${escapeHTML(p.color || '#87ffd0')}" data-player-id="${p.id}" data-profile-id="${p.profileId || ''}"><div class="shield-avatar-wrap seat-shield shield-stage-${Math.min(6,Math.floor((121-Math.max(0,p.shieldHp ?? 121))/20))}" style="--shield-color:${escapeHTML(p.color || '#87ffd0')};--shield-hp:${Math.max(0,p.shieldHp ?? 121)}"><button class="seat-avatar profile-click" data-profile-id="${p.profileId || ''}">${v.avatar}</button><span class="shield-ring"></span><small class="seat-shield-hp">${Math.max(0,p.shieldHp ?? 121)} HP</small></div><div class="seat-details"><b>${escapeHTML(p.name)}</b><small>${p.isBot ? 'БОТ' : 'ИГРОК'}${state.phase === 'roundEnd' && !p.eliminated ? (p.readyNextRound ? ' · ГОТОВ' : ' · ОЖИДАЕТ') : p.isCurrent ? ' · ХОДИТ' : ''}</small><strong class="seat-score">${p.points || 0} оч.</strong><div class="seat-cards" aria-label="${p.handCount} карт">${Array.from({length:Math.min(p.handCount,7)},(_,n)=>`<i style="--back-index:${n}">♠</i>`).join('')}<strong>${p.handCount}</strong></div></div></div>`;
+    return `<div class="table-seat element-${p.element || 'fire'} ${seatClasses[i % seatClasses.length]} ${p.isCurrent ? 'seat-active' : ''} ${v.gained ? 'seat-gained' : ''}" style="--player-color:${escapeHTML(p.color || '#87ffd0')}" data-player-id="${p.id}" data-profile-id="${p.profileId || ''}"><div class="shield-avatar-wrap seat-shield shield-stage-${Math.min(6,Math.floor((121-Math.max(0,p.shieldHp ?? 121))/20))}" style="--shield-color:${escapeHTML(p.color || '#87ffd0')};--shield-hp:${Math.max(0,p.shieldHp ?? 121)}"><button class="seat-avatar profile-click" data-profile-id="${p.profileId || ''}">${v.avatar}</button><span class="shield-ring"></span><small class="seat-shield-hp">${Math.max(0,p.shieldHp ?? 121)} HP</small></div><div class="seat-details"><b>${escapeHTML(p.name)}</b><small>${p.isBot ? 'БОТ' : 'ИГРОК'}${state.phase === 'roundEnd' && !p.eliminated ? (p.readyNextRound ? ' · ГОТОВ' : ' · ОЖИДАЕТ') : p.isCurrent ? ' · ХОДИТ' : ''}</small><strong class="seat-score">${p.points || 0} оч.</strong><div class="seat-cards" aria-label="${p.handCount} карт">${Array.from({length:Math.min(p.handCount,7)},(_,n)=>`<i style="--back-index:${n}">♠</i>`).join('')}<strong>${p.handCount}</strong></div></div></div>`;
   }).join('') : '';
 
   document.body.classList.toggle('in-game', state.phase === 'playing');
@@ -873,6 +873,8 @@ function render() {
   }
   $('suitIndicator').textContent = suitGlyph[state.activeSuit] || '♣'; $('suitIndicator').style.color = ['hearts','diamonds'].includes(state.activeSuit) ? '#f08b83' : '#e1eee1';
   const current = state.players.find(p => p.id === state.currentPlayer);
+  $('feltTable').dataset.activeElement = ['fire','water','earth','air'].includes(current?.element) ? current.element : 'fire';
+  $('feltTable').style.setProperty('--active-element-color', ({fire:'#ff7138',water:'#55baff',earth:'#a8c46a',air:'#d8eaff'})[$('feltTable').dataset.activeElement]);
   $('tableMessage').textContent = state.phase === 'playing' ? (state.isMyTurn ? 'ТВОЙ ХОД' : `ХОДИТ ${current?.name || 'ИГРОК'}`) : state.phase === 'lobby' ? 'Ожидаем начало игры' : 'Карты подсчитаны';
   $('turnBanner').classList.toggle('hidden', state.phase !== 'playing'); $('turnBanner').textContent = state.phase === 'playing' ? (state.isMyTurn ? 'ВАШ ХОД' : `ХОД: ${current?.name || ''}`) : '';
   // Журнал ходов появляется чуть медленнее — проще следить за партией.
@@ -961,10 +963,13 @@ function flyCard(from, to, className, duration = 640) {
   document.body.appendChild(el);
   const dx = b.left + b.width/2 - (a.left + a.width/2), dy = b.top + b.height/2 - (a.top + a.height/2);
   const anim = el.animate(
-    [{ transform: 'translate(0,0) scale(.8) rotate(-12deg)', opacity: 0 },
-     { opacity: 1, offset: .12 },
-     { transform: `translate(${dx}px,${dy}px) scale(1) rotate(8deg)`, opacity: 1 }],
-    { duration, easing: 'cubic-bezier(.2,.8,.2,1)' }
+    [
+      { transform: 'translate(0,0) scale(.68) rotate(-18deg)', opacity: 0, filter: 'blur(3px) brightness(1.35)' },
+      { transform: `translate(${dx * .28}px,${dy * .18 - 34}px) scale(1.12) rotate(9deg)`, opacity: 1, filter: 'blur(0) brightness(1.16)', offset: .34 },
+      { transform: `translate(${dx * .72}px,${dy * .78 - 12}px) scale(1.04) rotate(-5deg)`, opacity: 1, filter: 'blur(0) brightness(1.08)', offset: .76 },
+      { transform: `translate(${dx}px,${dy}px) scale(.94) rotate(2deg)`, opacity: .96, filter: 'blur(0) brightness(1)' }
+    ],
+    { duration: Math.max(420, duration), easing: 'cubic-bezier(.18,.72,.22,1)', fill: 'both' }
   );
   anim.onfinish = () => el.remove();
 }
@@ -978,7 +983,7 @@ function renderHand() {
     (handSuitOrder[a.suit] ?? 9) - (handSuitOrder[b.suit] ?? 9)
   );
   if (handChanged) {
-    $('handCards').innerHTML = sortedHand.map(c => cardHTML(c, `${selected.some(id => String(id) === String(c.id)) ? 'selected' : ''} ${newlyDrawnCardIds.has(c.id) ? 'card-enter' : ''} ${c.playable ? 'playable-card' : ''}`)).join('');
+    $('handCards').innerHTML = sortedHand.map((c, index) => cardHTML(c, `${selected.some(id => String(id) === String(c.id)) ? 'selected' : ''} ${newlyDrawnCardIds.has(c.id) ? 'card-enter' : ''} ${c.playable ? 'playable-card' : ''}`).replace('class="playing-card', `style="--deal-index:${index}" class="playing-card`)).join('');
     lastHandRenderKey = handKey;
   }
   if (newlyDrawnCardIds.size) setTimeout(() => newlyDrawnCardIds.clear(), 650);
