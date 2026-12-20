@@ -527,6 +527,17 @@ $('playerColorOptions').addEventListener('click', event => {
 });
 $('nextRoundBtn').onclick = () => { if (state?.isReadyNextRound) return; SFX.play('ui'); socket.emit('readyNextRound'); };
 const leaveMatch = () => { if (confirm('Покинуть этот матч? Если партия уже началась, это будет считаться выбыванием.')) socket.emit('leaveRoom'); };
+$('handCards').addEventListener('click', e => {
+  const cardEl = e.target.closest('.playing-card');
+  if (!cardEl || !state?.isMyTurn || state.phase !== 'playing') return;
+  const id = cardEl.dataset.cardId;
+  if (!id || !state.hand.some(card => card.id === id)) return;
+  selected = selected.includes(id) ? selected.filter(x => x !== id) : [...selected, id];
+  SFX.play('select');
+  selectedSuit = null;
+  $('suitPicker').classList.add('hidden');
+  renderHand();
+});
 $('leaveRoomBtn').onclick = leaveMatch; $('leaveGameBtn').onclick = leaveMatch;
 $('drawBtn').onclick = () => { selected = []; SFX.play('click'); socket.emit('drawCards'); };
 $('passBtn').onclick = () => { selected = []; SFX.play('skip'); socket.emit('passTurn'); };
@@ -848,12 +859,6 @@ function renderHand() {
     lastHandRenderKey = handKey;
   }
   if (newlyDrawnCardIds.size) setTimeout(() => newlyDrawnCardIds.clear(), 650);
-  if (handChanged) $('handCards').querySelectorAll('.playing-card').forEach(el => el.onclick = () => {
-    if (!state.isMyTurn) return; const id = el.dataset.cardId;
-    if (selected.includes(id)) selected = selected.filter(x => x !== id); else selected.push(id);
-    SFX.play('select');
-    selectedSuit = null; $('suitPicker').classList.add('hidden'); renderHand();
-  });
   $('handCount').textContent = `${state.hand.length} карт`; $('drawBtn').disabled = !state.isMyTurn || state.phase !== 'playing' || state.hasDrawnThisTurn || state.initialOpeningPending || state.needsSuitChoice || state.mustCloseSeven && state.hasPlayableCard; $('passBtn').disabled = !state.isMyTurn || state.phase !== 'playing' || !state.hasDrawnThisTurn || state.mustCloseSeven;
   $('playBtn').disabled = !state.isMyTurn || state.phase !== 'playing' || !selected.length; $('clearBtn').disabled = !selected.length;
   $('handHint').textContent = state.needsSuitChoice ? 'Валет уже на столе — выбери масть.' : state.mustCloseSeven ? 'Ты обязан закрыть семёрку. Если подходящей карты нет, добирай до подходящей.' : state.initialOpeningPending ? 'Первый ход: обязательно начни со старшей бубны. Её можно дополнить парными картами; добор недоступен.' : state.isMyTurn ? (state.hasPlayableCard ? (state.hasDrawnThisTurn ? 'После добора можешь сыграть карту или пропустить ход.' : 'Есть чем ходить: сыграй карту или добери одну, а затем сможешь сыграть либо пропустить.') : (state.hasDrawnThisTurn ? 'После добора можешь пропустить ход.' : 'Ходить нечем — сначала обязательно возьми одну карту. После добора можно сыграть или пропустить.')) : 'Ожидай своей очереди';
