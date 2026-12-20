@@ -465,15 +465,24 @@ const applyTheme = theme => {
 let savedTheme = 'classic';
 try { savedTheme = localStorage.getItem(THEME_KEY) || 'classic'; } catch {}
 applyTheme(savedTheme);
-$('themeBtn').onclick = () => {
-  const menu = $('themeMenu'); const opening = menu.classList.contains('hidden');
-  menu.classList.toggle('hidden', !opening); $('themeBtn').setAttribute('aria-expanded', String(opening));
-};
-$('closeThemeBtn').onclick = () => { $('themeMenu').classList.add('hidden'); $('themeBtn').setAttribute('aria-expanded','false'); };
-$('themeMenu').addEventListener('click', event => {
-  const choice = event.target.closest('[data-theme-choice]');
-  if (!choice) return;
-  applyTheme(choice.dataset.themeChoice); SFX.play('select');
+const themeMenu = $('themeMenu');
+const themeButton = $('themeBtn');
+const closeThemeButton = $('closeThemeBtn');
+if (themeMenu && themeButton) {
+  themeButton.addEventListener('click', () => {
+    const opening = themeMenu.classList.contains('hidden');
+    themeMenu.classList.toggle('hidden', !opening);
+    themeButton.setAttribute('aria-expanded', String(opening));
+  });
+  themeMenu.addEventListener('click', event => {
+    const choice = event.target instanceof Element ? event.target.closest('[data-theme-choice]') : null;
+    if (!choice) return;
+    applyTheme(choice.dataset.themeChoice); SFX.play('select');
+  });
+}
+if (closeThemeButton && themeMenu) closeThemeButton.addEventListener('click', () => {
+  themeMenu.classList.add('hidden');
+  themeButton?.setAttribute('aria-expanded', 'false');
 });
 
 socket.on('state', s => {
