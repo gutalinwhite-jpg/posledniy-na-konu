@@ -1326,3 +1326,66 @@ body.in-game .turn-banner{isolation:isolate;z-index:8;line-height:1.2;min-height
 .hand-cards .playing-card{touch-action:manipulation;pointer-events:auto;-webkit-tap-highlight-color:transparent}
 .hand-cards .playing-card:nth-child(n){position:relative}
 .hand-cards .playing-card.selected{z-index:20}
+
+/* Q_v11 — polished seven-colour neon interface (visual-only layer) */
+:root{
+  --neon-red:#ff5577;--neon-orange:#ff9b4a;--neon-yellow:#ffe36b;
+  --neon-green:#78f0a2;--neon-cyan:#65e8e2;--neon-blue:#69aaff;--neon-violet:#bd8cff;
+  --arc-gold:var(--neon-yellow);--arc-violet:var(--neon-violet);--arc-cyan:var(--neon-cyan);
+}
+body{background:radial-gradient(ellipse at 8% 8%,#ff55771a,transparent 28%),radial-gradient(ellipse at 92% 10%,#bd8cff20,transparent 30%),radial-gradient(ellipse at 50% 100%,#65e8e214,transparent 38%),linear-gradient(155deg,#080d19,#10182a 54%,#090d19);}
+.topbar,.join-panel,.players-panel,.log-panel,.hand-area,.lobby-controls,.round-end,.round-player-reveal{
+  border-color:#8ba8d044;box-shadow:0 16px 42px #0008,inset 0 1px #ffffff12;
+}
+.topbar{background:linear-gradient(105deg,#ff557710,#ff9b4a0b 18%,#ffe36b0b 32%,#78f0a20b 47%,#65e8e20b 62%,#69aaff0b 78%,#bd8cff12),linear-gradient(145deg,#1b2638f5,#101927f5)}
+.brand-mark{border-color:#bd8cff99;background:linear-gradient(135deg,var(--neon-red),var(--neon-orange),var(--neon-yellow),var(--neon-green),var(--neon-cyan),var(--neon-blue),var(--neon-violet));box-shadow:0 0 22px #bd8cff44,0 0 30px #65e8e222}
+.brand-mark>*{filter:drop-shadow(0 1px 2px #07101d)}
+.brand-title{text-shadow:0 0 14px #69aaff55}
+.eyebrow,.panel-kicker,.section-label{color:var(--neon-cyan)}
+.hero{border-color:#bd8cff55;background:radial-gradient(ellipse at 15% 15%,#ff55771a,transparent 35%),radial-gradient(ellipse at 82% 18%,#bd8cff24,transparent 38%),linear-gradient(140deg,#1b2940ed,#111a2aeb 62%,#211b36ed)}
+.hero h1 em{color:var(--neon-cyan);text-shadow:0 0 22px #65e8e255}
+.primary-btn{background:linear-gradient(105deg,var(--neon-orange),var(--neon-yellow) 25%,var(--neon-green) 50%,var(--neon-cyan) 72%,var(--neon-blue));border:1px solid #ffffff80;color:#111827;box-shadow:0 7px 24px #65e8e222,inset 0 1px #fff9}
+.primary-btn:hover{filter:brightness(1.12);box-shadow:0 10px 30px #69aaff44}
+.secondary-btn,.icon-btn{border-color:#69aaff66;box-shadow:inset 0 1px #ffffff0d}
+.secondary-btn:hover,.icon-btn:hover{border-color:var(--neon-cyan);box-shadow:0 0 18px #65e8e222}
+.felt-table{border-color:#65e8e266;background:radial-gradient(ellipse at 18% 20%,#ff55771e,transparent 34%),radial-gradient(ellipse at 82% 18%,#bd8cff24,transparent 34%),radial-gradient(ellipse at 48% 80%,#78f0a21a,transparent 42%),linear-gradient(135deg,#142c40,#172944 52%,#17223b);box-shadow:inset 0 0 0 2px #65e8e288,inset 0 0 0 8px #101a2b,inset 0 0 0 10px #bd8cff55,inset 0 0 75px #030813,0 22px 55px #000b,0 0 34px #65e8e222}
+.felt-table:before{border-color:#65e8e255;box-shadow:inset 0 0 0 1px #ffffff12,inset 0 0 42px #65e8e20d}
+.table-glow{background:linear-gradient(90deg,transparent,var(--neon-red),var(--neon-orange),var(--neon-yellow),var(--neon-green),var(--neon-cyan),var(--neon-blue),var(--neon-violet),transparent);height:2px;box-shadow:0 0 34px 10px #69aaff22}
+.table-seat{border-color:#69aaff66;background:linear-gradient(145deg,#202c45f5,#101a2cf5)}
+.table-seat.seat-active{border-color:var(--neon-green);box-shadow:0 0 0 1px #78f0a255,0 0 22px #78f0a244,0 8px 22px #000b}
+.player-row.current{border-color:var(--neon-green);box-shadow:0 0 0 1px #78f0a233,0 0 16px #78f0a222}
+.player-avatar{background:linear-gradient(135deg,#ff9b4a,#bd8cff);color:#101827;box-shadow:0 0 13px #bd8cff33}
+.turn-banner{background:linear-gradient(100deg,var(--neon-green),var(--neon-cyan));color:#081a22;border:1px solid #ffffffaa;box-shadow:0 0 18px #65e8e266,0 0 38px #78f0a222;font-weight:900;text-shadow:none}
+.hand-area{background:linear-gradient(145deg,#18253aee,#111b2cee)}
+.hand-cards .playing-card{box-shadow:0 7px 18px #0009,0 0 0 1px #ffffff30;}
+.hand-cards .playing-card.playable-card{box-shadow:0 7px 18px #0009,0 0 0 1px #78f0a2aa,0 0 12px #78f0a255;animation:neonPlayable 2.2s ease-in-out infinite}
+.hand-cards .playing-card.playable-card:nth-child(7n+1){--play-glow:var(--neon-red)}
+.hand-cards .playing-card.playable-card:nth-child(7n+2){--play-glow:var(--neon-orange)}
+.hand-cards .playing-card.playable-card:nth-child(7n+3){--play-glow:var(--neon-yellow)}
+.hand-cards .playing-card.playable-card:nth-child(7n+4){--play-glow:var(--neon-green)}
+.hand-cards .playing-card.playable-card:nth-child(7n+5){--play-glow:var(--neon-cyan)}
+.hand-cards .playing-card.playable-card:nth-child(7n+6){--play-glow:var(--neon-blue)}
+.hand-cards .playing-card.playable-card:nth-child(7n){--play-glow:var(--neon-violet)}
+.hand-cards .playing-card.playable-card{box-shadow:0 7px 18px #0009,0 0 0 1px color-mix(in srgb,var(--play-glow,var(--neon-cyan)) 75%,white),0 0 13px color-mix(in srgb,var(--play-glow,var(--neon-cyan)) 60%,transparent)}
+.hand-cards .playing-card.selected{outline:2px solid var(--neon-yellow);box-shadow:0 10px 24px #000b,0 0 0 2px #ffe36b88,0 0 22px #ffe36b66;animation:none}
+.deck-pile.deck-draw-available{filter:drop-shadow(0 0 7px #65e8e2cc) drop-shadow(0 0 18px #69aaff99)}
+.deck-pile.deck-draw-available .deck-card{border-color:var(--neon-cyan);box-shadow:inset 0 0 0 3px #14243a,inset 0 0 0 4px #65e8e2,0 0 15px #65e8e288}
+.suit-picker button:focus-visible,.suit-picker button:hover{border-color:var(--neon-violet);box-shadow:0 0 16px #bd8cff66}
+.table-status{color:#a9bdd9}
+.game-log .log-entry:first-child{color:#d8eaff}
+.round-end{border-color:#bd8cff88;background:linear-gradient(135deg,#1b2940f7,#111a2bf7);box-shadow:0 0 32px #bd8cff18,0 20px 60px #000b}
+.round-player-reveal.is-round-winner{border-color:var(--neon-yellow);box-shadow:0 0 22px #ffe36b33}
+.round-player-reveal.is-eliminated{border-color:var(--neon-red);box-shadow:0 0 22px #ff557733}
+.toast{background:linear-gradient(100deg,#e7faff,#e9e0ff);color:#111827;box-shadow:0 8px 30px #0008,0 0 20px #65e8e244}
+input:focus,textarea:focus,.join-panel input:focus{border-color:var(--neon-cyan)!important;box-shadow:0 0 0 3px #65e8e21c,0 0 16px #65e8e222}
+@keyframes neonPlayable{0%,100%{filter:brightness(1);transform:translateY(0)}50%{filter:brightness(1.07);transform:translateY(-2px)}}
+@media(max-width:700px){
+ .app-shell{padding-left:12px;padding-right:12px}
+ .room-screen{padding-top:16px}
+ .game-layout{gap:10px}
+ .felt-table{border-width:7px;box-shadow:inset 0 0 0 2px #65e8e288,inset 0 0 0 6px #101a2b,inset 0 0 0 8px #bd8cff55,inset 0 0 55px #030813,0 14px 35px #000b}
+ .hand-area{border-radius:14px}
+ .hand-cards .playing-card.playable-card{animation-duration:2.8s}
+ .turn-banner{max-width:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis}
+}
+@media(prefers-reduced-motion:reduce){.hand-cards .playing-card.playable-card{animation:none!important}}
