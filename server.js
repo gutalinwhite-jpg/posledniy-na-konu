@@ -178,6 +178,7 @@ function validateSequence(room, player, ids, declaredSuit) {
   if (cards.some(c => !c)) return { error: 'Одна из карт не найдена в вашей руке.' };
   let virtualTop = topCard(room), activeSuit = room.activeSuit || virtualTop?.suit || null;
   const freeOpening = Boolean(room.freeOpeningTurn && room.players[room.currentIndex]?.id === player.id);
+  const firstOpening = Boolean(room.initialOpeningPending && room.openingPlayerId === player.id);
   // pendingNines — сколько девяток-проводников ещё ждут проведённую карту.
   // Через любую девятку можно провести карту любой масти.
   // 9♠ дополнительно кладётся на любую масть.
@@ -209,7 +210,8 @@ function validateSequence(room, player, ids, declaredSuit) {
     groupRank = null;
     const isNine = c.rank === '9';
     // Валет — всегда. 9♠ — на любую масть. Остальные — по масти/номиналу.
-    const playable = freeOpening && i === 0 ? true : (c.rank === 'J' || isNinePlayable(c, activeSuit, virtualTop));
+    const playable = firstOpening && i === 0 ? (!room.openingCardId || c.id === room.openingCardId) : (freeOpening && i === 0 ? true : (c.rank === 'J' || isNinePlayable(c, activeSuit, virtualTop)));
+    if (firstOpening && i === 0 && room.openingCardId && c.id !== room.openingCardId) return { error: 'Первой картой необходимо положить старшую бубну.' };
     if (!playable) return { error: 'Карты должны совпадать по масти или номиналу с верхней картой.' };
     if (c.rank === 'J') {
       jacks++;
@@ -231,9 +233,9 @@ function validateSequence(room, player, ids, declaredSuit) {
   // срабатывает только тогда, когда последней картой всего хода является валет.
   const finishingWithJacks = cards.length === player.hand.length && cards.every(c => c.rank === 'J');
   const effectJack = cards[cards.length - 1].rank === 'J' && !finishingWithJacks;
-  if (effectJack && (!declaredSuit || !SUITS.includes(declaredSuit))) return { error: 'После завершающего вальта необходимо заказать масть.' };
+  if (effectJack && declaredSuit && !SUITS.includes(declaredSuit)) return { error: 'Выберите корректную масть.' };
   if (!effectJack && declaredSuit) return { error: 'Заказать масть можно только завершающим вальтом.' };
-  return { cards, declaredSuit: effectJack ? declaredSuit : null, jacks: effectJack ? 1 : 0 };
+  return { cards, declaredSuit: effectJack ? (declaredSuit || null) : null, jacks: effectJack ? 1 : 0 };
 }
 function removePlayed(player, cards) { const ids = new Set(cards.map(c => c.id)); player.hand = player.hand.filter(c => !ids.has(c.id)); }
 function addRecent(profile, otherProfile) {
@@ -351,19 +353,22 @@ function finishRound(room, winner, finalJacks) {
 }
 function totalSafe(before, gained) { return before + gained; }
 
-function applyPlay(room, player, ids, declaredSuit) {
-  const result = validateSequence(room, player, ids, declaredSuit); if (result.error) return result;
-  const previousStreak = room.streak?.playerId === player.id ? room.streak.count : 0;
-  const cards = result.cards; removePlayed(player, cards); for (const c of cards) room.discard.push(c);
-  // Для последовательной анимации на клиенте: все карты хода (не только верхняя).
-  room.lastPlayedCards = cards.map(publicCard);
-  room.freeOpeningTurn = false;
-  room.lastPlayedBy = player.id;
-  const last = cards[cards.length - 1]; room.activeSuit = result.declaredSuit || last.suit;
-  if (result.declaredSuit) log(room, `${nameFor(player)} положил(а) вальта и заказал(а) ${SUIT_NAME[result.declaredSuit]}.`);
-  else log(room, `${nameFor(player)} сыграл(а): ${cards.map(c => `${c.rank}${SUIT_SYMBOL[c.suit]}`).join(' ')}`);
+function resolvePlacedPlay(room, player, cards, previousStreak) {
+  const last = cards[cards.length - 1];
+  if (room.pendingSevenFinisherId) {
+    const finisher = room.players.find(p => p.id === room.pendingSevenFinisherId);
+    room.pendingSevenFinisherId = null;
+    if (finisher) { finishRound(room, finisher, 0); return { ok: true }; }
+  }
   if (!player.hand.length) {
     const finishingJacks = cards.filter(c => c.rank === 'J').length;
+    if (last.rank === '7') {
+      room.pendingSevenFinisherId = player.id;
+      room.currentIndex = nextAliveIndex(room, room.currentIndex, 1);
+      room.hasDrawnThisTurn = false;
+      log(room, `${nameFor(player)} завершил(а) карты семёркой. ${nameFor(room.players[room.currentIndex])} должен(на) закрыть семёрку картой из руки.`);
+      return { ok: true };
+    }
     finishRound(room, player, finishingJacks); return { ok: true };
   }
   let drawCount = 0;
@@ -373,13 +378,15 @@ function applyPlay(room, player, ids, declaredSuit) {
   const newAces = cards.filter(c => c.rank === 'A').length;
   room.acesPlayed = oldAces + newAces;
   const aceSkips = Math.max(0, room.acesPlayed - 1) - Math.max(0, oldAces - 1);
-  const skipCount = (hasSingleSkip ? 1 : 0) + aceSkips;
+  const aceSkipActive = newAces > 0 || aceSkips > 0;
+  const skipCount = (hasSingleSkip ? 1 : 0) + (aceSkipActive ? Math.max(0, aliveCount(room) - 1) : 0);
   const targetIdx = nextAliveIndex(room, room.currentIndex, 1), target = room.players[targetIdx];
   for (let i = 0; i < drawCount; i++) if (!drawOne(room, target)) break;
   if (drawCount) log(room, `${nameFor(target)} берёт ${drawCount} карт${drawCount === 1 ? 'у' : ''} из колоды. В колоде осталось ${room.deck.length}.`);
-  room.currentIndex = nextAliveIndex(room, room.currentIndex, 1 + skipCount);
+  room.currentIndex = aceSkipActive ? room.currentIndex : nextAliveIndex(room, room.currentIndex, 1 + skipCount);
   room.hasDrawnThisTurn = false;
-  if (skipCount) log(room, `${skipCount} пропуск${skipCount === 1 ? ' хода' : 'а ходов'} применено.`);
+  if (aceSkipActive) log(room, `Тузы пропускают всех остальных игроков по кругу. Ход возвращается к ${nameFor(player)}.`);
+  else if (skipCount) log(room, `${skipCount} пропуск${skipCount === 1 ? ' хода' : 'а ходов'} применено.`);
   if (room.players[room.currentIndex]?.id === player.id) {
     room.streak = { playerId: player.id, count: previousStreak + 1 };
     player.streak = room.streak.count;
@@ -394,56 +401,63 @@ function applyPlay(room, player, ids, declaredSuit) {
   } else { room.streak = null; player.streak = 0; }
   return { ok: true };
 }
+
+function applyPlay(room, player, ids, declaredSuit) {
+  const result = validateSequence(room, player, ids, declaredSuit); if (result.error) return result;
+  if (room.pendingJackChoice) return { error: 'Сначала выберите масть для предыдущего валета.' };
+  const previousStreak = room.streak?.playerId === player.id ? room.streak.count : 0;
+  const cards = result.cards; removePlayed(player, cards); for (const c of cards) room.discard.push(c);
+  room.lastPlayedCards = cards.map(publicCard); room.freeOpeningTurn = false;
+  if (room.initialOpeningPending && room.openingPlayerId === player.id) { room.initialOpeningPending = false; room.openingCardId = null; room.openingPlayerId = null; }
+  room.lastPlayedBy = player.id;
+  const last = cards[cards.length - 1]; room.activeSuit = result.declaredSuit || last.suit;
+  log(room, `${nameFor(player)} сыграл(а): ${cards.map(c => `${c.rank}${SUIT_SYMBOL[c.suit]}`).join(' ')}`);
+  if (result.jacks > 0 && !result.declaredSuit && player.hand.length) { room.pendingJackChoice = { playerId: player.id, cards, previousStreak }; return { ok: true, needsSuitChoice: true }; }
+  return resolvePlacedPlay(room, player, cards, previousStreak);
+}
+
 function startRound(room) {
   clearTimeout(room.roundTimer); room.roundTimer = null; room.roundEndsAt = null; room.roundSummary = null;
   room.roundColorPlayerId = null;
   room.lastPlayedCards = null; room.lastPlayedBy = null;
   const previousWinnerId = (room.roundNumber || 0) > 0 ? room.roundWinner : null;
   room.deck = makeDeck(); room.discard = []; room.activeSuit = null; room.direction = 1; room.streak = null;
-  room.acesPlayed = 0; room.hasDrawnThisTurn = false;
+  room.acesPlayed = 0; room.hasDrawnThisTurn = false; room.initialOpeningPending = false; room.openingCardId = null; room.openingPlayerId = null; room.pendingSevenFinisherId = null; room.pendingJackChoice = null;
   room.players.forEach(p => { p.activeThisRound = !p.eliminated; p.readyNextRound = false; if (!p.eliminated) { p.hand = []; p.streak = 0; } });
   const activePlayers = room.players.filter(p => !p.eliminated);
   const cardsPerPlayer = Math.min(5, Math.floor(room.deck.length / Math.max(1, activePlayers.length)));
   for (let n = 0; n < cardsPerPlayer; n++) for (const p of activePlayers) p.hand.push(room.deck.pop());
   log(room, `Раздача: по ${cardsPerPlayer} карт каждому. В колоде осталось ${room.deck.length}.`);
-  const suitPriority = ['diamonds', 'hearts', 'spades', 'clubs'];
   const rankValue = { A: 9, K: 8, Q: 7, J: 6, '10': 5, '9': 4, '8': 3, '7': 2, '6': 1 };
-  let starter = null, starterIndex = -1;
+  let starterIndex = -1, openingCard = null;
   if (previousWinnerId) {
-    // Со второго раунда первым ходит победитель предыдущего раунда.
     starterIndex = room.players.findIndex(p => p.id === previousWinnerId && !p.eliminated);
     if (starterIndex < 0) starterIndex = room.players.findIndex(p => !p.eliminated);
-    room.currentIndex = starterIndex; room.freeOpeningTurn = true;
+    room.currentIndex = starterIndex;
+    room.freeOpeningTurn = true;
+    room.initialOpeningPending = false;
+    room.openingPlayerId = null; room.openingCardId = null;
     log(room, `${nameFor(room.players[starterIndex])} выиграл(а) прошлый раунд и начинает новый раунд любой картой.`);
   } else {
-    // Только в первом раунде право первого хода определяется старшей бубной.
-    for (const suit of suitPriority) {
-      const candidates = [];
-      room.players.forEach((p, index) => { if (!p.eliminated) for (const c of p.hand) if (c.suit === suit) candidates.push({ p, index, card: c }); });
-      if (candidates.length) {
-        candidates.sort((a, b) => rankValue[b.card.rank] - rankValue[a.card.rank]);
-        starter = candidates[0].card; starterIndex = candidates[0].index; break;
-      }
+    // В самом начале партии первый ход получает владелец старшей бубны.
+    const candidates = [];
+    room.players.forEach((p, index) => {
+      if (!p.eliminated) for (const c of p.hand) if (c.suit === 'diamonds') candidates.push({ p, index, card: c });
+    });
+    candidates.sort((a, b) => rankValue[b.card.rank] - rankValue[a.card.rank]);
+    if (candidates.length) {
+      const chosen = candidates[0]; starterIndex = chosen.index; openingCard = chosen.card;
+      room.openingPlayerId = chosen.p.id; room.openingCardId = chosen.card.id;
+      room.initialOpeningPending = true;
+      log(room, `${nameFor(chosen.p)} начинает партию: первым ходом необходимо положить старшую бубну ${chosen.card.rank}${SUIT_SYMBOL[chosen.card.suit]}. Её можно дополнить парными картами.`);
+    } else {
+      const active = room.players.map((p, i) => ({p, i})).filter(x => !x.p.eliminated);
+      starterIndex = active[Math.floor(Math.random() * active.length)]?.i ?? 0;
+      room.openingPlayerId = room.players[starterIndex]?.id || null; room.openingCardId = null;
+      room.initialOpeningPending = true;
+      log(room, `${nameFor(room.players[starterIndex])} случайно начинает партию: старшей бубны ни у кого нет, можно ходить любой картой.`);
     }
-    if (!starter) { starter = room.deck.pop(); starterIndex = room.players.findIndex(p => !p.eliminated); }
-    const starterPlayer = room.players[starterIndex];
-    if (starterPlayer) starterPlayer.hand = starterPlayer.hand.filter(c => c.id !== starter.id);
-    room.currentIndex = nextAliveIndex(room, starterIndex, 1);
-    log(room, `${nameFor(starterPlayer)} начинает первый раунд старшей картой ${starter.rank}${SUIT_SYMBOL[starter.suit]}.`);
-  }
-  if (starter) {
-    room.discard.push(starter); room.activeSuit = starter.suit;
-    if (starter.rank === 'J') log(room, `Стартовый вальт: заказ масти ${SUIT_NAME[starter.suit]} (по умолчанию).`);
-    const target = room.players[room.currentIndex];
-    let openingDraw = starter.rank === '6' ? 2 : starter.rank === '7' || starter.rank === '8' ? 1 : (starter.rank === 'K' && starter.suit === 'spades' ? 5 : 0);
-    const openingSkip = ['6','8'].includes(starter.rank) || (starter.rank === 'K' && starter.suit === 'spades');
-    if (starter.rank === 'A') room.acesPlayed = 1;
-    for (let n = 0; n < openingDraw; n++) if (!drawOne(room, target)) break;
-    if (openingDraw) log(room, `${nameFor(target)} получает дебаф стартовой карты и берёт ${openingDraw} карт${openingDraw === 1 ? 'у' : ''}.`);
-    if (openingSkip) {
-      room.currentIndex = nextAliveIndex(room, room.currentIndex, 1);
-      log(room, `Дебаф стартовой карты: ${nameFor(target)} пропускает ход.`);
-    }
+    room.currentIndex = starterIndex;
   }
   room.phase = 'playing'; room.freeOpeningTurn = Boolean(previousWinnerId); room.roundWinner = null; room.roundNumber = (room.roundNumber || 0) + 1;
 }
@@ -452,11 +466,11 @@ function viewFor(room, playerId) {
   const me = room.players.find(p => p.id === playerId);
   const isMyTurn = room.phase === 'playing' && room.players[room.currentIndex]?.id === playerId;
   const currentTop = topCard(room);
-  const hasPlayableCard = Boolean(me && ((room.freeOpeningTurn && isMyTurn) || (currentTop && me.hand.some(c => canPlayForPlayer(me, c, currentTop, room.activeSuit)))));
+  const hasPlayableCard = Boolean(me && (room.initialOpeningPending && room.openingPlayerId === playerId ? (room.openingCardId ? me.hand.some(c => c.id === room.openingCardId) : me.hand.length > 0) : ((room.freeOpeningTurn && isMyTurn) || (currentTop && me.hand.some(c => canPlayForPlayer(me, c, currentTop, room.activeSuit))))));
   return {
     code: room.code, phase: room.phase, hostId: room.hostId, meId: playerId, mode: room.mode || 'kubrik',
     players: room.players.map((p, index) => { const profile = p.profileId ? [...profiles.values()].find(x => x.profileId === p.profileId) : null; return { id: p.id, profileId: p.profileId || null, name: nameFor(p), username: p.username || '', photoUrl: profile ? (profile.avatarUrl || profile.photoUrl || '') : (p.photoUrl || ''), bio: profile?.bio || '', rating: profile?.rating || 0, gamesPlayed: profile?.gamesPlayed || 0, wins: profile?.wins || 0, roundWins: profile?.roundWins || 0, maxStreak: profile?.maxStreak || 0, place: room.finalResults?.find(x => x.playerId === p.id)?.place || null, ratingChange: room.finalResults?.find(x => x.playerId === p.id)?.ratingChange ?? null, colorId: p.colorId, color: playerColor(p)?.hex || null, isBot: p.isBot, points: p.points, shieldHp: Number.isFinite(p.shieldHp) ? p.shieldHp : Math.max(1, 121 - (p.points || 0)), handCount: p.hand.length, eliminated: p.eliminated, readyNextRound: Boolean(p.readyNextRound), isCurrent: room.phase === 'playing' && index === room.currentIndex, currentStreak: room.streak?.playerId === p.id && room.players[room.currentIndex]?.id === p.id ? room.streak.count : 0 }; }),
-    hand: me ? me.hand.map(card => ({ ...publicCard(card), playable: Boolean(isMyTurn && (room.freeOpeningTurn || (currentTop && canPlayForPlayer(me, card, currentTop, room.activeSuit)))) })) : [], discard: room.discard.slice(-1).map(publicCard), activeSuit: room.activeSuit,
+    hand: me ? me.hand.map(card => ({ ...publicCard(card), playable: Boolean(isMyTurn && (room.initialOpeningPending && room.openingPlayerId === playerId ? (!room.openingCardId || card.id === room.openingCardId || (me.hand.find(x => x.id === room.openingCardId)?.rank === card.rank) || (me.hand.find(x => x.id === room.openingCardId)?.rank === '9' && card.rank !== '9')) : (room.freeOpeningTurn || (currentTop && canPlayForPlayer(me, card, currentTop, room.activeSuit))))) })) : [], discard: room.discard.slice(-1).map(publicCard), activeSuit: room.activeSuit,
     deckCount: room.deck.length, log: room.log.slice(-24), roundWinner: room.roundWinner, champion: room.champion, roundSummary: room.roundSummary || null, roundEndsAt: room.roundEndsAt || null,
     colorOptions: PLAYER_COLORS.map(color => ({ ...color, available: !room.players.some(p => p.id !== playerId && p.colorId === color.id) })),
     roundColor: playerColor(room.players.find(p => p.id === room.roundColorPlayerId))?.hex || null,
@@ -467,7 +481,7 @@ function viewFor(room, playerId) {
     readyCount: room.players.filter(p => !p.eliminated && !p.isBot && p.readyNextRound).length,
     readyTotal: room.players.filter(p => !p.eliminated && !p.isBot).length,
     isReadyNextRound: Boolean(me?.readyNextRound),
-    isMyTurn, hasPlayableCard: isMyTurn && hasPlayableCard, hasDrawnThisTurn: Boolean(room.hasDrawnThisTurn && isMyTurn), acesPlayed: room.acesPlayed || 0
+    isMyTurn, hasPlayableCard: isMyTurn && hasPlayableCard, mustCloseSeven: Boolean(room.pendingSevenFinisherId && isMyTurn), needsSuitChoice: Boolean(room.pendingJackChoice?.playerId === playerId), openingCardId: room.openingCardId || null, initialOpeningPending: Boolean(room.initialOpeningPending), hasDrawnThisTurn: Boolean(room.hasDrawnThisTurn && isMyTurn), acesPlayed: room.acesPlayed || 0
   };
 }
 function emitRoom(room) { for (const p of room.players) if (p.socketId) io.to(p.socketId).emit('state', viewFor(room, p.id)); }
@@ -490,11 +504,16 @@ function botTurn(room) {
   if (room.phase !== 'playing') return;
   const p = room.players[room.currentIndex]; if (!p || !p.isBot) return;
   let top = topCard(room);
-  let chosen = room.freeOpeningTurn && room.players[room.currentIndex]?.id === p.id ? p.hand[0] : p.hand.find(c => canPlayForPlayer(p, c, top, room.activeSuit));
+  let chosen = room.initialOpeningPending && room.openingPlayerId === p.id ? (room.openingCardId ? p.hand.find(c => c.id === room.openingCardId) : p.hand[0]) : (room.freeOpeningTurn && room.players[room.currentIndex]?.id === p.id ? p.hand[0] : p.hand.find(c => canPlayForPlayer(p, c, top, room.activeSuit)));
+  if (room.pendingSevenFinisherId) {
+    while (!chosen) { const extra = drawOne(room, p); if (!extra) break; top = topCard(room); chosen = p.hand.find(c => canPlayForPlayer(p, c, top, room.activeSuit)); }
+    if (chosen) room.hasDrawnThisTurn = false;
+    else { const finisher = room.players.find(x => x.id === room.pendingSevenFinisherId); room.pendingSevenFinisherId = null; if (finisher) finishRound(room, finisher, 0); broadcast(room); return; }
+  }
 
   // Если подходящей карты нет, добор обязателен. Бот не имеет права сразу передать ход.
-  const mustDraw = !chosen;
-  const voluntarilyDraw = Boolean(chosen && !room.hasDrawnThisTurn && Math.random() < 0.22);
+  const mustDraw = !chosen && !room.pendingSevenFinisherId;
+  const voluntarilyDraw = Boolean(chosen && !room.hasDrawnThisTurn && !room.initialOpeningPending && !room.pendingSevenFinisherId && Math.random() < 0.22);
   if ((mustDraw || voluntarilyDraw) && !room.hasDrawnThisTurn) {
     const card = drawOne(room, p);
     if (card) {
@@ -623,17 +642,45 @@ io.on('connection', socket => {
     room.lastPlayedCards = null; room.lastPlayedBy = null;
     scheduleBot(room);
   });
+  socket.on('chooseSuit', ({ suit } = {}) => {
+    const room = roomOf(socket); if (!room || room.phase !== 'playing' || !SUITS.includes(suit)) return;
+    const pending = room.pendingJackChoice;
+    const player = room.players.find(p => p.id === socket.data.playerId);
+    if (!pending || !player || pending.playerId !== player.id || room.players[room.currentIndex]?.id !== player.id) return socket.emit('errorMessage', 'Сейчас нельзя заказать масть.');
+    room.pendingJackChoice = null; room.activeSuit = suit;
+    log(room, `${nameFor(player)} выбрал(а) масть ${SUIT_NAME[suit]}.`);
+    resolvePlacedPlay(room, player, pending.cards, pending.previousStreak);
+    broadcast(room); room.lastPlayedCards = null; room.lastPlayedBy = null; scheduleBot(room);
+  });
   socket.on('drawCards', () => {
     const room = roomOf(socket); if (!room || room.phase !== 'playing') return;
     const p = room.players.find(x => x.id === socket.data.playerId); if (!p || room.players[room.currentIndex]?.id !== p.id) return socket.emit('errorMessage', 'Сейчас не ваш ход.');
+    if (room.pendingJackChoice) return socket.emit('errorMessage', 'Сначала выберите масть для валета.');
+    if (room.initialOpeningPending && room.openingPlayerId === p.id) return socket.emit('errorMessage', 'Первый ход партии нельзя начинать с добора — необходимо положить старшую бубну.');
     if (room.hasDrawnThisTurn) return socket.emit('errorMessage', 'В этот ход вы уже брали карту.');
-    const card = drawOne(room, p);
-    if (!card) return socket.emit('errorMessage', 'В колоде пока нет карт для добора.');
-    room.hasDrawnThisTurn = true; log(room, `${nameFor(p)} берёт 1 карту из колоды. В колоде осталось ${room.deck.length}.`); broadcast(room);
+    let drawn = 0, card = null;
+    if (room.pendingSevenFinisherId) {
+      while (true) {
+        const top = topCard(room);
+        if (p.hand.some(c => canPlayForPlayer(p, c, top, room.activeSuit))) break;
+        card = drawOne(room, p); if (!card) break; drawn++;
+      }
+      const canCloseSeven = p.hand.some(c => canPlayForPlayer(p, c, topCard(room), room.activeSuit));
+      if (!drawn && canCloseSeven) return socket.emit('errorMessage', 'У вас уже есть карта, которой можно закрыть семёрку.');
+      if (!canCloseSeven) { const finisher = room.players.find(x => x.id === room.pendingSevenFinisherId); room.pendingSevenFinisherId = null; if (finisher) finishRound(room, finisher, 0); broadcast(room); return; }
+      room.hasDrawnThisTurn = false;
+      log(room, `${nameFor(p)} добирает ${drawn} карт${drawn === 1 ? 'у' : 'ы'} до появления карты для закрытия семёрки.`);
+    } else {
+      card = drawOne(room, p); if (!card) return socket.emit('errorMessage', 'В колоде пока нет карт для добора.');
+      room.hasDrawnThisTurn = true; drawn = 1; log(room, `${nameFor(p)} берёт 1 карту из колоды. В колоде осталось ${room.deck.length}.`);
+    }
+    broadcast(room);
   });
   socket.on('passTurn', () => {
     const room = roomOf(socket); if (!room || room.phase !== 'playing') return;
     const p = room.players.find(x => x.id === socket.data.playerId); if (!p || room.players[room.currentIndex]?.id !== p.id) return socket.emit('errorMessage', 'Сейчас не ваш ход.');
+    if (room.pendingJackChoice) return socket.emit('errorMessage', 'Сначала выберите масть для валета.');
+    if (room.pendingSevenFinisherId) return socket.emit('errorMessage', 'Нельзя пропустить ход: сначала закройте семёрку.');
     if (!room.hasDrawnThisTurn) return socket.emit('errorMessage', 'Сначала возьмите одну карту из колоды — после добора можно сыграть или пропустить ход.');
     log(room, `${nameFor(p)} пропускает ход после добора карты.`);
     room.streak = null; p.streak = 0; room.currentIndex = nextAliveIndex(room, room.currentIndex, 1); room.hasDrawnThisTurn = false;
