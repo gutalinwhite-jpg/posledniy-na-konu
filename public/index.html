@@ -2,16 +2,15 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#101510"><script src="https://telegram.org/js/telegram-web-app.js"></script><title>Последний на кону — карточная игра</title>
+  <meta name="theme-color" content="#101510"><script src="https://telegram.org/js/telegram-web-app.js"></script><title>Bridge Icon — карточная игра</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
   <div class="app-shell">
-    <header class="topbar"><div class="brand-mark">♠</div><div><div class="brand-title">ПОСЛЕДНИЙ НА КОНУ</div><div class="brand-sub">Фэнтези-поединок · 36 карт</div></div><div class="top-spacer"></div><button id="sfxMuteBtn" class="stats-top-btn sfx-mute-btn" type="button" title="Звук">🔊 Звук</button><button id="profileBtn" class="stats-top-btn">◉ Профиль</button><button id="statsBtn" class="stats-top-btn">♛ Статистика</button><div class="connection" id="connection">Подключение…</div></header>
+    <header class="topbar"><div class="brand-mark">♠</div><div><div class="brand-title">BRIDGE ICON</div><div class="brand-sub">Фэнтези-карточная игра · 36 карт</div></div><div class="top-spacer"></div><button id="sfxMuteBtn" class="stats-top-btn sfx-mute-btn" type="button" title="Звук">🔊 Звук</button><button id="profileBtn" class="stats-top-btn">◉ Профиль</button><button id="statsBtn" class="stats-top-btn">♛ Статистика</button><div class="connection" id="connection">Подключение…</div></header>
     <main>
       <section id="lobbyScreen" class="lobby-screen">
-        <div class="hero"><div class="eyebrow">ЛЕГЕНДА СТАРОГО КУБРИКА · 36 РЕЛИКВИЙ</div><h1>Стань<br><em>последним.</em></h1><p>Собери волю древних мастей, проведи ход через девятки и призови силу вальта. Переживи проклятия соперников и останься за столом.</p><div class="hero-relics" aria-hidden="true"><div class="relic relic-gold"><span>✦</span><b>VI</b><small>ПЛАМЯ</small></div><div class="relic relic-purple"><span>✧</span><b>IX</b><small>ТУМАН</small></div><div class="relic relic-blue"><span>✦</span><b>VII</b><small>БУРЯ</small></div><div class="relic relic-green"><span>✧</span><b>Т</b><small>РОСТ</small></div></div><div class="grade-legend"><span><i class="grade-gold"></i>Золото</span><span><i class="grade-purple"></i>Аметист</span><span><i class="grade-blue"></i>Сапфир</span><span><i class="grade-yellow"></i>Янтарь</span><span><i class="grade-red"></i>Рубин</span></div></div>
-        <div class="join-panel"><div class="panel-kicker">ВОЙТИ ЗА СТОЛ</div><label for="gameMode">Режим игры</label><select id="gameMode" class="mode-select"><option value="kubrik">Общий кубрик · 2–8 игроков</option><option value="duel">Дуэль · 1 на 1</option></select><div id="telegramBadge" class="telegram-badge hidden">✈ ИГРА В TELEGRAM</div><label for="playerName">Твоё имя</label><input id="playerName" maxlength="18" placeholder="Например, Сергей" value="Игрок"><div class="mode-launchers"><button class="primary-btn mode-launch-btn duel-launch" id="playDuelBtn" type="button"><span class="mode-icon">⚔</span><b>Играть: дуэль</b><small>1 на 1 · быстрый поединок</small></button><button class="primary-btn mode-launch-btn kubrik-launch" id="playKubrikBtn" type="button"><span class="mode-icon">♜</span><b>Играть в общем кубрике</b><small>2–8 игроков · общая комната</small></button></div><button class="secondary-btn create-room-alt" id="createBtn">Создать комнату с выбранным режимом <span>↗</span></button><div class="splitter"><span></span>ИЛИ<span></span></div><label for="roomCode">Код комнаты</label><div class="join-row"><input id="roomCode" maxlength="6" placeholder="ABC123"><button class="secondary-btn" id="joinBtn">Войти</button></div><div class="fineprint">Бесплатно · Без регистрации · 2–8 участников</div></div>
+        <div class="join-panel"><div class="brand-wordmark">BRIDGE <span>ICON</span></div><div class="panel-kicker">ВЫБЕРИ РЕЖИМ ИГРЫ</div><div id="telegramBadge" class="telegram-badge hidden">✈ ИГРА В TELEGRAM</div><label for="playerName">Твоё имя</label><input id="playerName" maxlength="18" placeholder="Например, Сергей" value="Игрок"><div class="mode-launchers"><button class="primary-btn mode-launch-btn duel-launch" id="playDuelBtn" type="button"><span class="mode-icon">⚔</span><b>Играть: дуэль</b><small>1 на 1 · быстрый поединок</small></button><button class="primary-btn mode-launch-btn kubrik-launch" id="playKubrikBtn" type="button"><span class="mode-icon">♜</span><b>Играть в общем кубрике</b><small>2–8 игроков · общая комната</small></button></div><div class="splitter"><span></span>ИЛИ<span></span></div><label for="roomCode">Код комнаты</label><div class="join-row"><input id="roomCode" maxlength="6" placeholder="ABC123"><button class="secondary-btn" id="joinBtn">Войти</button></div><div class="fineprint">Бесплатно · Без регистрации · 2–8 участников</div></div>
         <div class="rules-strip"><div><b>36</b><span>карты в колоде</span></div><div><b>5</b><span>карт на руке</span></div><div><b>121</b><span>безопасный предел</span></div><div><b>8</b><span>игроков за столом</span></div></div>
       </section>
       <section id="roomScreen" class="room-screen hidden">
@@ -52,7 +51,7 @@
       </div>
     </div>
     <div id="toast" class="toast"></div>
-    <footer>ПОСЛЕДНИЙ НА КОНУ <span>Играйте честно. Оставайтесь последними.</span></footer>
+    <footer>BRIDGE ICON <span>Собери свою стратегию. Останься за столом.</span></footer>
   </div>
   <script src="/socket.io/socket.io.js"></script><script src="/app.js"></script>
 </body></html>
