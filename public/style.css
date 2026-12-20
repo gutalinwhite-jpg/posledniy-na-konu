@@ -1303,32 +1303,7 @@ body{background:radial-gradient(ellipse at 18% 0%,#28334a 0,transparent 38%),rad
 @media(max-width:700px){.hero:after{opacity:.35;right:-5%;top:5%}.seat-shield-hp{font-size:6px}.table-seat{background:linear-gradient(145deg,#1e2b40f5,#101a2af5)}}
 @media(prefers-reduced-motion:reduce){.playing-card.reveal-card,.shield-attack,.shield-attack:after{animation:none!important}}
 
-/* Серверный выбор масти валета и обязательное покрытие завершающей 7. */
-.playing-card .jack-suit-badge{position:absolute;z-index:4;top:4px;right:4px;display:flex;align-items:center;gap:3px;padding:3px 5px;border:1px solid #e8d5a0;border-radius:5px;background:#172338;color:#e8effa;font:700 17px Georgia;line-height:1;box-shadow:0 0 10px #e8d5a066,0 2px 5px #0007;white-space:nowrap}
-.playing-card.red .jack-suit-badge{color:#ffa8a2}
-.jack-suit-badge small{font:800 6px 'DM Mono',monospace;letter-spacing:.2px;color:#f4dfaa}
-.discard-stack .jack-suit-badge{font-size:20px;padding:4px 5px}
-.last-move-cards .playing-card .jack-suit-badge{top:-5px;right:-3px;padding:1px 3px;gap:0;font-size:13px;border-radius:3px}
-.last-move-cards .jack-suit-badge small{display:none}
-.discard-stack .playing-card.no-card-impact{animation:none!important}
-body.in-game .hand-heading{display:flex;padding:6px 10px 0;gap:8px}
-body.in-game .hand-heading .section-label{font-size:8px}
-.hand-hint{color:#c6d4e7;line-height:1.45;max-width:760px}
-.turn-banner.pending-action{max-width:90%;white-space:normal;text-align:center;line-height:1.4;background:#e5d7a9;color:#172338;box-shadow:0 0 15px #e8d5a033}
-.suit-picker{border-color:#b9a7ef55;flex-wrap:wrap;padding:12px 10px 4px}
-.suit-picker span{line-height:1.5;color:#e8d5a0}
-.suit-picker button[data-suit=hearts],.suit-picker button[data-suit=diamonds]{color:#ffa8a2}
-.quick-rules{grid-column:1/-1;color:#bac7db;font-size:11px;line-height:1.65}
-.quick-rules p{margin:0 0 6px}
-.quick-rules b{color:#e8d5a0}
-@media(max-width:700px){body.in-game .hand-heading{padding:4px 6px 0}.hand-hint{font-size:9px}.hand-count{font-size:9px;white-space:nowrap}.suit-picker{gap:7px}.suit-picker span{flex:1 1 100%}.quick-rules{font-size:10px}.turn-banner.pending-action{font-size:8px}}
-
-/* Номер показывает точную последовательность выкладки выбранных карт. */
-.playing-card { position: relative; }
-.selection-order {
-  position: absolute; z-index: 8; top: -9px; right: -7px;
-  min-width: 22px; height: 22px; padding: 0 5px; border-radius: 50%;
-  display: grid; place-items: center; background: #f0c66e; color: #241a10;
-  border: 2px solid #fff0c8; box-shadow: 0 2px 8px #0008;
-  font: 800 12px/1 system-ui, sans-serif;
-}
+/* Ready-up phase and lightweight feedback */
+.ready-counter{margin:8px 0 2px;color:#c8f169;font:700 11px 'DM Mono';letter-spacing:1.4px;text-align:center}
+#nextRoundBtn:disabled{opacity:1;background:#334637;color:#c8f169;border:1px solid #6b8d69;cursor:default;transform:none}
+#nextRoundBtn:disabled span{font-size:10px;letter-spacing:.8px}
