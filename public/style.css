@@ -1322,3 +1322,13 @@ body.in-game .hand-heading .section-label{font-size:8px}
 .quick-rules p{margin:0 0 6px}
 .quick-rules b{color:#e8d5a0}
 @media(max-width:700px){body.in-game .hand-heading{padding:4px 6px 0}.hand-hint{font-size:9px}.hand-count{font-size:9px;white-space:nowrap}.suit-picker{gap:7px}.suit-picker span{flex:1 1 100%}.quick-rules{font-size:10px}.turn-banner.pending-action{font-size:8px}}
+
+/* Номер показывает точную последовательность выкладки выбранных карт. */
+.playing-card { position: relative; }
+.selection-order {
+  position: absolute; z-index: 8; top: -9px; right: -7px;
+  min-width: 22px; height: 22px; padding: 0 5px; border-radius: 50%;
+  display: grid; place-items: center; background: #f0c66e; color: #241a10;
+  border: 2px solid #fff0c8; box-shadow: 0 2px 8px #0008;
+  font: 800 12px/1 system-ui, sans-serif;
+}

@@ -778,9 +778,9 @@ function render() {
     if (lastMovePanel.innerHTML !== moveHTML) lastMovePanel.innerHTML = moveHTML;
   }
   const displayedSuit = top?.rank === 'J' && Object.hasOwn(suitGlyph, top.declaredSuit) ? top.declaredSuit : state.activeSuit;
-  $('suitIndicator').textContent = state.pendingSuit ? '?' : (suitGlyph[displayedSuit] || '♣');
+  $('suitIndicator').textContent = state.pendingSuit ? '?' : (suitGlyph[displayedSuit] || (top ? '♣' : '—'));
   $('suitIndicator').style.color = !state.pendingSuit && ['hearts','diamonds'].includes(displayedSuit) ? '#f08b83' : '#e1eee1';
-  $('suitIndicator').title = state.pendingSuit ? 'Ожидаем выбор масти валета' : `Текущая масть: ${suitLabel[displayedSuit] || 'не выбрана'}`;
+  $('suitIndicator').title = state.pendingSuit ? 'Ожидаем выбор масти валета' : (top ? `Текущая масть: ${suitLabel[displayedSuit] || 'не выбрана'}` : 'Масть будет определена первой выложенной картой');
   const current = state.players.find(p => p.id === state.currentPlayer);
   const pendingMessage = pendingActionMessage();
   $('tableMessage').textContent = pendingMessage || (state.phase === 'playing' ? (state.isMyTurn ? 'ТВОЙ ХОД' : `ХОДИТ ${current?.name || 'ИГРОК'}`) : state.phase === 'lobby' ? 'Ожидаем начало игры' : 'Карты подсчитаны');
@@ -884,7 +884,11 @@ function renderHand() {
     (handRankOrder[b.rank] || 0) - (handRankOrder[a.rank] || 0) ||
     (handSuitOrder[a.suit] ?? 9) - (handSuitOrder[b.suit] ?? 9)
   );
-  $('handCards').innerHTML = sortedHand.map(c => cardHTML(c, `${selected.includes(c.id) ? 'selected' : ''} ${newlyDrawnCardIds.has(c.id) ? 'card-enter' : ''} ${c.playable ? 'playable-card' : ''}`)).join('');
+  $('handCards').innerHTML = sortedHand.map(c => {
+    const order = selected.indexOf(c.id);
+    const selectionMark = order >= 0 ? `<span class="selection-order" aria-label="Карта ${order + 1} в последовательности">${order + 1}</span>` : '';
+    return cardHTML(c, `${order >= 0 ? 'selected' : ''} ${newlyDrawnCardIds.has(c.id) ? 'card-enter' : ''} ${c.playable ? 'playable-card' : ''}`).replace('</div></div>', `</div>${selectionMark}</div>`);
+  }).join('');
   if (newlyDrawnCardIds.size) setTimeout(() => newlyDrawnCardIds.clear(), 650);
   $('handCards').querySelectorAll('.playing-card').forEach(el => el.onclick = () => {
     if (!actionPermissions().canPlay) return; const id = el.dataset.cardId;
