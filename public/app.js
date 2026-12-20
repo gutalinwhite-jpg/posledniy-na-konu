@@ -551,14 +551,13 @@ function selectionNeedsJackSuit() {
 }
 $('playBtn').onclick = () => {
   if (!selected.length) return toast('Сначала выберите карты.');
-  const selectedCards = selected.map(id => state.hand.find(c => c.id === id)).filter(Boolean);
-  const finishingAllJacks = selectedCards.length === state.hand.length && selectedCards.length > 0 && selectedCards.every(c => c.rank === 'J');
-  const needsSuit = selectionNeedsJackSuit() && !finishingAllJacks;
-  if (needsSuit && !selectedSuit) { $('suitPicker').classList.remove('hidden'); return toast('Этот валет не проведён через девятку — закажи масть.'); }
-  socket.emit('playCards', { cardIds: selected, declaredSuit: needsSuit ? selectedSuit : null });
+  socket.emit('playCards', { cardIds: selected, declaredSuit: null });
   selected = []; selectedSuit = null; $('suitPicker').classList.add('hidden');
 };
-document.querySelectorAll('.suit-picker button').forEach(btn => btn.onclick = () => { selectedSuit = btn.dataset.suit; $('suitPicker').classList.add('hidden'); toast('Заказаны ' + suitLabel[selectedSuit]); socket.emit('playCards', { cardIds: selected, declaredSuit: selectedSuit }); selected = []; selectedSuit = null; });
+document.querySelectorAll('.suit-picker button').forEach(btn => btn.onclick = () => {
+  selectedSuit = btn.dataset.suit; $('suitPicker').classList.add('hidden');
+  toast('Заказана масть ' + suitLabel[selectedSuit]); socket.emit('chooseSuit', { suit: selectedSuit }); selectedSuit = null;
+});
 $('statsBtn').onclick = () => { $('statsModal').classList.remove('hidden'); socket.emit('requestStats'); };
 $('profileBtn').onclick = () => openProfile(myProfile?.profileId);
 $('closeProfileBtn').onclick = () => $('profileModal').classList.add('hidden');
@@ -837,6 +836,7 @@ function flyCard(from, to, className, duration = 640) {
 }
 function renderHand() {
   if (!state) return;
+  $('suitPicker').classList.toggle('hidden', !state.needsSuitChoice);
   const handKey = JSON.stringify([state.hand.map(c => [c.id, c.playable]), selected, [...newlyDrawnCardIds], state.isMyTurn, state.phase, state.hasDrawnThisTurn]);
   const handChanged = handKey !== lastHandRenderKey;
   const sortedHand = [...state.hand].sort((a, b) =>
@@ -854,9 +854,9 @@ function renderHand() {
     SFX.play('select');
     selectedSuit = null; $('suitPicker').classList.add('hidden'); renderHand();
   });
-  $('handCount').textContent = `${state.hand.length} карт`; $('drawBtn').disabled = !state.isMyTurn || state.phase !== 'playing' || state.hasDrawnThisTurn; $('passBtn').disabled = !state.isMyTurn || state.phase !== 'playing' || !state.hasDrawnThisTurn;
+  $('handCount').textContent = `${state.hand.length} карт`; $('drawBtn').disabled = !state.isMyTurn || state.phase !== 'playing' || state.hasDrawnThisTurn || state.initialOpeningPending || state.needsSuitChoice || state.mustCloseSeven && state.hasPlayableCard; $('passBtn').disabled = !state.isMyTurn || state.phase !== 'playing' || !state.hasDrawnThisTurn || state.mustCloseSeven;
   $('playBtn').disabled = !state.isMyTurn || state.phase !== 'playing' || !selected.length; $('clearBtn').disabled = !selected.length;
-  $('handHint').textContent = state.isMyTurn ? (state.hasPlayableCard ? (state.hasDrawnThisTurn ? 'После добора можешь сыграть карту или пропустить ход.' : 'Есть чем ходить: сыграй карту или добери одну, а затем сможешь сыграть либо пропустить.') : (state.hasDrawnThisTurn ? 'После добора можешь пропустить ход.' : 'Ходить нечем — сначала обязательно возьми одну карту. После добора можно сыграть или пропустить.')) : 'Ожидай своей очереди';
+  $('handHint').textContent = state.needsSuitChoice ? 'Валет уже на столе — выбери масть.' : state.mustCloseSeven ? 'Ты обязан закрыть семёрку. Если подходящей карты нет, добирай до подходящей.' : state.initialOpeningPending ? 'Первый ход: обязательно начни со старшей бубны. Её можно дополнить парными картами; добор недоступен.' : state.isMyTurn ? (state.hasPlayableCard ? (state.hasDrawnThisTurn ? 'После добора можешь сыграть карту или пропустить ход.' : 'Есть чем ходить: сыграй карту или добери одну, а затем сможешь сыграть либо пропустить.') : (state.hasDrawnThisTurn ? 'После добора можешь пропустить ход.' : 'Ходить нечем — сначала обязательно возьми одну карту. После добора можно сыграть или пропустить.')) : 'Ожидай своей очереди';
 }
 function renderStats() {
   if (!statsData) return; const m = statsData.me;
