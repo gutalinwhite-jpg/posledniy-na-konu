@@ -1776,3 +1776,35 @@ body[data-theme="cyber"] .felt-table{background:radial-gradient(ellipse at 50% 4
 body[data-theme="royal"] .felt-table{background:radial-gradient(ellipse at 50% 42%,#4b4262 0,#252b49 52%,#14192d 100%);border-color:#9c7945;box-shadow:inset 0 0 0 2px #e5c27b99,inset 0 0 58px #e2bd5b20,0 16px 42px #0009,0 0 28px #e2bd5b20}body[data-theme="royal"] .mini-back{background:repeating-linear-gradient(45deg,#342b43 0 3px,#70552f 3px 5px);border-color:#d8b76c}body[data-theme="royal"] .playing-card{background:linear-gradient(145deg,#fff8e9,#e8d8b6);box-shadow:0 0 0 1px #c79a4e88,0 7px 18px #0009}body[data-theme="royal"] .table-glow{background:linear-gradient(90deg,transparent,#f3d48b,transparent);box-shadow:0 0 45px 17px #e9c16b2b}
 @media(max-width:700px){.theme-menu{top:68px;right:10px}.hand-cards .playing-card:hover{transform:translateY(-8px) rotate(0) scale(1.02)}}
 @media(prefers-reduced-motion:reduce){.hand-cards .playing-card,.flying-card,.discard-stack .playing-card{animation:none!important;transition:none!important}}
+
+/* Q_v30 — responsive motion polish and selectable streak aura. */
+:root { --motion-fast: 150ms; --motion-smooth: 260ms; }
+button, .playing-card, .player-row, .table-seat, .profile-avatar, .stats-card, .deck-pile, .discard-stack {
+  transition-property: transform, opacity, filter, box-shadow, border-color, background-color;
+  transition-duration: var(--motion-smooth);
+  transition-timing-function: cubic-bezier(.2,.72,.25,1);
+}
+button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+button:active { transform: translate3d(0,1px,0) scale(.985); }
+.playing-card, .mini-back, .player-avatar, .seat-avatar { backface-visibility: hidden; transform: translateZ(0); }
+.player-row, .table-seat { will-change: transform; }
+.streak-flash, .streak-flash:before, .player-streak { will-change: transform, opacity, filter; }
+.streak-flash { --streak-power: 1; }
+.streak-flash:before { opacity: calc(.38 + var(--streak-power) * .28) !important; filter: blur(calc(9px + var(--streak-power) * 5px)) !important; }
+.streak-multiplier { text-shadow: 0 2px 5px #000d, 0 0 calc(5px + var(--streak-power) * 2px) var(--streak-player-color), 0 0 calc(12px + var(--streak-power) * 5px) var(--streak-heat) !important; }
+.player-streak { display:inline-flex; align-items:center; gap:3px; padding:2px 7px; border:1px solid currentColor; border-radius:999px; font-weight:900; letter-spacing:.02em; background:color-mix(in srgb,currentColor 12%,#101820); animation: streakBadgeIn 420ms cubic-bezier(.16,1,.3,1) both; }
+.player-streak.streak-color-blue { color:#72baff; text-shadow:0 0 calc(3px + var(--streak-power)*1.5px) #168bff; }
+.player-streak.streak-color-red { color:#ff777d; text-shadow:0 0 calc(3px + var(--streak-power)*1.5px) #f0193b; }
+.player-streak.streak-color-green { color:#70efae; text-shadow:0 0 calc(3px + var(--streak-power)*1.5px) #13b96c; }
+@keyframes streakBadgeIn { from { opacity:0; transform:translate3d(0,5px,0) scale(.88) } to { opacity:1; transform:translate3d(0,0,0) scale(1) } }
+.profile-streak-select { width:100%; min-height:42px; margin:5px 0 10px; padding:9px 12px; color:var(--text,#f2f5f8); background:rgba(12,20,29,.92); border:1px solid rgba(135,190,230,.3); border-radius:10px; font:inherit; }
+.streak-style-preview { display:flex; align-items:center; justify-content:center; gap:12px; min-height:58px; margin:0 0 14px; border:1px solid currentColor; border-radius:12px; background:rgba(5,12,22,.55); font-weight:900; letter-spacing:.08em; transition:color 220ms ease, box-shadow 220ms ease; }
+.streak-style-preview b { font-size:26px; }
+.streak-style-preview.streak-color-blue { color:#62afff; box-shadow:inset 0 0 22px #1678ff22,0 0 18px #1678ff33; text-shadow:0 0 12px #1678ff; }
+.streak-style-preview.streak-color-red { color:#ff6876; box-shadow:inset 0 0 22px #ed183822,0 0 18px #ed183833; text-shadow:0 0 12px #ed1838; }
+.streak-style-preview.streak-color-green { color:#65eaa4; box-shadow:inset 0 0 22px #13b96c22,0 0 18px #13b96c33; text-shadow:0 0 12px #13b96c; }
+@media (hover:hover) { button:hover { filter:brightness(1.08); } }
+@media (prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; } }
+
+.streak-multiplier { filter:brightness(var(--streak-brightness,1)); }
+.player-streak { filter:brightness(var(--streak-brightness,1)); box-shadow:0 0 calc(3px + var(--streak-power,1)*2px) color-mix(in srgb,currentColor 42%,transparent); }

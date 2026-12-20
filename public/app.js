@@ -530,7 +530,7 @@ socket.on('state', s => {
   if (current && current.count >= 2 && (!prev || prev.playerId !== current.playerId || current.count > prev.count)) {
     const player = s.players.find(p => p.id === current.playerId); const name = player?.name || 'Игрок';
     const text = current.count === 2 ? `${name} ДЕЛАЕТ ДАБЛСТРИК` : current.count === 3 ? `${name} ДЕЛАЕТ ТРИПЛСТРИК` : current.count === 4 ? `${name} ДЕЛАЕТ УЛЬТАСТРИК` : `${name} УЛЬТУЕТ ×${current.count}`;
-    showStreak(text, current.count, player?.color || '#87ffd0');
+    showStreak(text, current.count, player?.streakStyle || 'blue');
     SFX.play('streak', current.count);
   }
   // Звук «твой ход»
@@ -657,10 +657,16 @@ $('profileAvatarFile').addEventListener('change', e => {
   if (file.size > 700 * 1024) { e.target.value = ''; return toast('Файл должен быть меньше 700 КБ.'); }
   const reader = new FileReader(); reader.onload = () => { uploadedAvatar = String(reader.result || ''); toast('Аватар загружен — сохрани профиль.'); }; reader.readAsDataURL(file);
 });
+function updateStreakStylePreview() {
+  const preview = $('streakStylePreview'); if (!preview) return;
+  preview.className = `streak-style-preview streak-color-${$('streakStyleSelect').value}`;
+}
+$('streakStyleSelect').addEventListener('change', updateStreakStylePreview);
+
 $('saveProfileBtn').onclick = () => {
   const bio = $('profileBioInput').value.trim();
   if (bio && bio.split(/\s+/).length > 20) return toast('Описание — максимум 20 слов.');
-  socket.emit('updateProfile', { name: $('profileNameInput').value.trim(), bio, avatarUrl: uploadedAvatar || myProfile?.photoUrl || '' });
+  socket.emit('updateProfile', { name: $('profileNameInput').value.trim(), bio, avatarUrl: uploadedAvatar || myProfile?.photoUrl || '', streakStyle: $('streakStyleSelect').value });
 };
 $('closeStatsBtn').onclick = () => $('statsModal').classList.add('hidden');
 $('statsModal').addEventListener('click', e => { if (e.target === $('statsModal')) $('statsModal').classList.add('hidden'); });
@@ -688,13 +694,18 @@ function showCardImpact(card) {
   el.classList.add('show');
   clearTimeout(el._timer); el._timer = setTimeout(() => el.classList.remove('show'), 1250);
 }
-function showStreak(text, count = 2, playerColor = '#87ffd0') {
+function showStreak(text, count = 2, style = 'blue') {
   const level = Math.max(2, Math.min(Number(count) || 2, 10));
   const el = $('streakFlash');
   const table = $('feltTable');
   el.innerHTML = `<strong class="streak-multiplier" aria-label="Стрик ×${level}">×${level}</strong>`;
-  el.style.setProperty('--streak-player-color', playerColor);
-  el.style.setProperty('--streak-heat', ['','#ffe36b','#ffcf55','#ffb64b','#ff9b3d','#ff8035','#ff6630','#ff4e2c','#f83a2b','#ec2927','#d91620'][level]);
+  const palette = { blue: ['#54aaff','#1678ff'], red: ['#ff6868','#ed1838'], green: ['#65efaa','#13b96c'] };
+  const chosen = palette[style] || palette.blue;
+  const intensity = Math.min(1.9, 0.62 + (level - 1) * 0.14);
+  el.style.setProperty('--streak-player-color', chosen[0]);
+  el.style.setProperty('--streak-heat', chosen[1]);
+  el.style.setProperty('--streak-power', String(intensity));
+  el.style.setProperty('--streak-brightness', String(1 + (level - 1) * 0.11));
   el.className = `streak-flash streak-level-${level}`;
   if (table) {
     table.classList.remove('streak-table-active');
@@ -796,7 +807,7 @@ function openProfile(profileId) {
   $('profileAvatar').innerHTML = profile.photoUrl ? `<img src="${escapeHTML(profile.photoUrl)}" alt="">` : escapeHTML((profile.name || 'И').slice(0,1).toUpperCase());
   $('profileStats').innerHTML = `<div class="profile-stat"><b>${profile.rating || 0}</b><span>рейтинг</span></div><div class="profile-stat"><b>${profile.gamesPlayed || 0}</b><span>матчей</span></div><div class="profile-stat"><b>${profile.wins || 0}</b><span>побед</span></div><div class="profile-stat hot"><b>${profile.maxStreak || 0}</b><span>макс. стрик</span></div>`;
   $('profileEdit').classList.toggle('hidden', !isMine);
-  if (isMine) { $('profileNameInput').value = profile.name || ''; $('profileBioInput').value = profile.bio || ''; uploadedAvatar = ''; $('profileAvatarFile').value = ''; }
+  if (isMine) { $('profileNameInput').value = profile.name || ''; $('profileBioInput').value = profile.bio || ''; $('streakStyleSelect').value = ['blue','red','green'].includes(profile.streakStyle) ? profile.streakStyle : 'blue'; updateStreakStylePreview(); uploadedAvatar = ''; $('profileAvatarFile').value = ''; }
   $('profileModal').classList.remove('hidden');
 }
 function render() {
@@ -809,7 +820,7 @@ function render() {
   ).join('');
   const playerMarkup = p => {
     const avatar = p.photoUrl ? `<img src="${escapeHTML(p.photoUrl)}" alt="">` : (p.isBot ? '◈' : escapeHTML(p.name.slice(0,1).toUpperCase()));
-    const streak = p.currentStreak >= 2 ? `<span class="player-streak streak-level-${Math.min(p.currentStreak, 9)}">🔥 ×${p.currentStreak}</span>` : '';
+    const streak = p.currentStreak >= 2 ? `<span class="player-streak streak-level-${Math.min(p.currentStreak, 10)} streak-color-${['blue','red','green'].includes(p.streakStyle) ? p.streakStyle : 'blue'}" style="--streak-power:${Math.min(10,p.currentStreak)}">✦ ×${p.currentStreak}</span>` : '';
     const previousCount = previousState?.players?.find(old => old.id === p.id)?.handCount;
     const gained = previousCount !== undefined && p.handCount > previousCount;
     const backs = state.phase === 'playing' && p.id !== state.meId && !p.eliminated ? `<div class="opponent-hand" aria-label="${p.handCount} карт на руке">${Array.from({length:Math.min(p.handCount,7)},(_,i)=>`<span class="mini-back" style="--back-index:${i}"><i>♠</i></span>`).join('')}<b>${p.handCount}</b></div>` : '';
