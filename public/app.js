@@ -517,10 +517,9 @@ socket.on('statsData', data => { statsData = data; myProfile = data.me || myProf
 if (tgUser) { $('playerName').value = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ').slice(0, 24) || 'Игрок'; $('telegramBadge').classList.remove('hidden'); }
 $('sfxMuteBtn').onclick = () => { SFX.toggleMute(); SFX.play('click'); };
 SFX.updateMuteBtn();
-const launchMode = mode => { $('gameMode').value = mode; SFX.play('ui'); socket.emit('createRoom', { name: $('playerName').value.trim() || tgUser?.first_name || 'Игрок', mode }); };
+const launchMode = mode => { SFX.play('ui'); socket.emit('createRoom', { name: $('playerName').value.trim() || tgUser?.first_name || 'Игрок', mode }); };
 $('playDuelBtn').onclick = () => launchMode('duel');
 $('playKubrikBtn').onclick = () => launchMode('kubrik');
-$('createBtn').onclick = () => { SFX.play('ui'); socket.emit('createRoom', { name: $('playerName').value.trim() || tgUser?.first_name || 'Игрок', mode: $('gameMode').value }); };
 $('joinBtn').onclick = () => { SFX.play('ui'); socket.emit('joinRoom', { code: $('roomCode').value.trim().toUpperCase(), name: $('playerName').value.trim() || tgUser?.first_name || 'Игрок' }); };
 const inviteRoomFromUrl = new URLSearchParams(location.search).get('room');
 if (inviteRoomFromUrl) { $('roomCode').value = inviteRoomFromUrl.toUpperCase(); setTimeout(() => $('joinBtn').click(), 700); }
@@ -631,7 +630,6 @@ $('saveProfileBtn').onclick = () => {
   if (bio && bio.split(/\s+/).length > 20) return toast('Описание — максимум 20 слов.');
   socket.emit('updateProfile', { name: $('profileNameInput').value.trim(), bio, avatarUrl: uploadedAvatar || myProfile?.photoUrl || '' });
 };
-$('gameMode').addEventListener('change', () => { const duel = $('gameMode').value === 'duel'; $('modeNote').textContent = duel ? 'Дуэль · строго 1 на 1. В комнате могут быть только два участника.' : 'Общий кубрик · от 2 до 8 игроков. Пригласи друзей или добавь компьютерных соперников.'; });
 $('closeStatsBtn').onclick = () => $('statsModal').classList.add('hidden');
 $('statsModal').addEventListener('click', e => { if (e.target === $('statsModal')) $('statsModal').classList.add('hidden'); });
 function showCardImpact(card) {
@@ -772,7 +770,7 @@ function openProfile(profileId) {
 function render() {
   if (!state) return;
   $('roomCodeLabel').textContent = state.code; $('playerCount').textContent = `${state.players.length}/${state.mode === 'duel' ? 2 : 8}`; $('deckLabel').textContent = `В КОЛОДЕ ${state.deckCount}`;
-  $('lobbyControls').classList.toggle('hidden', state.phase !== 'lobby'); $('startBtn').disabled = state.players.length < 2; $('addBotBtn').disabled = state.players.length >= (state.mode === 'duel' ? 2 : 8); $('modeNote').textContent = state.mode === 'duel' ? 'Дуэль · строго 1 на 1.' : 'Общий кубрик · от 2 до 8 игроков.'; $('gameMode').value = state.mode || 'kubrik'; $('gameMode').disabled = state.phase !== 'lobby';
+  $('lobbyControls').classList.toggle('hidden', state.phase !== 'lobby'); $('startBtn').disabled = state.players.length < 2; $('addBotBtn').disabled = state.players.length >= (state.mode === 'duel' ? 2 : 8); $('modeNote').textContent = state.mode === 'duel' ? 'Дуэль · строго 1 на 1.' : 'Общий кубрик · от 2 до 8 игроков.'; 
   const me = state.players.find(p => p.id === state.meId);
   $('playerColorOptions').innerHTML = (state.colorOptions || []).map(color =>
     `<button type="button" class="player-color-swatch ${color.id === me?.colorId ? 'is-selected' : ''}" data-color-id="${escapeHTML(color.id)}" style="--swatch-color:${escapeHTML(color.hex)}" aria-label="${escapeHTML(color.name)}" title="${escapeHTML(color.name)}" ${!color.available ? 'disabled' : ''}><span></span></button>`
