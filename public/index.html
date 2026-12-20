@@ -7,7 +7,7 @@
 </head>
 <body>
   <div class="app-shell">
-    <header class="topbar"><div class="brand-mark">♠</div><div><div class="brand-title">BRIDGE ICON</div><div class="brand-sub">Фэнтези-карточная игра · 36 карт</div></div><div class="top-spacer"></div><button id="themeBtn" class="stats-top-btn theme-btn" type="button" aria-expanded="false">✧ Скины</button><button id="sfxMuteBtn" class="stats-top-btn sfx-mute-btn" type="button" title="Звук">🔊 Звук</button><button id="profileBtn" class="stats-top-btn">◉ Профиль</button><button id="statsBtn" class="stats-top-btn">♛ Статистика</button><div class="connection" id="connection">Подключение…</div></header>
+    <header class="topbar"><div class="brand-mark">♠</div><div><div class="brand-title">BRIDGE ICON</div><div class="brand-sub">Фэнтези-карточная игра · 36 карт</div></div><div class="top-spacer"></div><button id="sfxMuteBtn" class="stats-top-btn sfx-mute-btn" type="button" title="Звук">🔊 Звук</button><button id="profileBtn" class="stats-top-btn">◉ Профиль</button><button id="statsBtn" class="stats-top-btn">♛ Статистика</button><div class="connection" id="connection">Подключение…</div></header>
     <main>
       <section id="lobbyScreen" class="lobby-screen">
         <div class="join-panel"><div class="brand-wordmark">BRIDGE <span>ICON</span></div><div class="panel-kicker">ВЫБЕРИ РЕЖИМ ИГРЫ</div><div id="telegramBadge" class="telegram-badge hidden">✈ ИГРА В TELEGRAM</div><label for="playerName">Твоё имя</label><input id="playerName" maxlength="18" placeholder="Например, Сергей" value="Игрок"><div class="mode-launchers"><button class="primary-btn mode-launch-btn duel-launch" id="playDuelBtn" type="button"><span class="mode-icon">⚔</span><b>Рейтинг 1х1</b><small>Дуэль · отдельный рейтинг</small></button><button class="primary-btn mode-launch-btn kubrik-launch" id="playKubrikBtn" type="button"><span class="mode-icon">♜</span><b>Групповой рейтинг</b><small>2–8 игроков · отдельный рейтинг</small></button><button class="primary-btn mode-launch-btn quick-launch" id="playQuickBtn" type="button"><span class="mode-icon">⚡</span><b>Быстрая игра</b><small>Быстрый вход в общий кубрик</small></button></div><div class="splitter"><span></span>ИЛИ<span></span></div><label for="roomCode">Код комнаты</label><div class="join-row"><input id="roomCode" maxlength="6" placeholder="ABC123"><button class="secondary-btn" id="joinBtn">Войти</button></div><div class="fineprint">Бесплатно · Без регистрации · 2–8 участников</div></div>
@@ -49,12 +49,6 @@
         <div class="stats-columns"><section><h3>⚔ Рейтинг 1х1</h3><div id="duelLeaderboard" class="stats-list"></div><h3>♜ Групповой рейтинг</h3><div id="groupLeaderboard" class="stats-list"></div><h3>🌌 Рейтинг стихий</h3><div id="elementLeaderboard" class="stats-list"></div></section><section><h3>👥 Друзья и соперники</h3><div id="friendsList" class="stats-list"></div><div id="recentPlayers" class="stats-list recent-list"></div></section></div>
         <section class="history-section"><h3>📜 Последние партии</h3><div id="matchHistory" class="stats-list"></div></section>
       </div>
-    </div>
-    <div id="themeMenu" class="theme-menu hidden" role="dialog" aria-label="Выбор оформления">
-      <div class="theme-menu-head"><span>ВЫБЕРИ ОФОРМЛЕНИЕ</span><button id="closeThemeBtn" type="button" aria-label="Закрыть">✕</button></div>
-      <button class="theme-option active" type="button" data-theme-choice="classic"><span class="theme-swatch classic-swatch"></span><span><b>Классика</b><small>Зелёный игровой стол</small></span><i>✓</i></button>
-      <button class="theme-option" type="button" data-theme-choice="cyber"><span class="theme-swatch cyber-swatch"></span><span><b>Киберпанк</b><small>Неон и холодные оттенки</small></span><i>✓</i></button>
-      <button class="theme-option" type="button" data-theme-choice="royal"><span class="theme-swatch royal-swatch"></span><span><b>Королевский</b><small>Золото и глубокий синий</small></span><i>✓</i></button>
     </div>
     <div id="toast" class="toast"></div>
     <footer>BRIDGE ICON <span>Собери свою стратегию. Останься за столом.</span></footer>

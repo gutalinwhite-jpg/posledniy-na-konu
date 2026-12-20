@@ -2037,3 +2037,57 @@ button:focus-visible,.deck-pile:focus-visible,.playing-card:focus-visible{outlin
   *,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;}
   .deck-pile.deck-draw-available{animation:none}
 }
+
+
+/* v36 — единая прозрачная концертная сцена, без переключателя скинов */
+.theme-btn,.theme-menu{display:none!important}
+body[data-theme="stage"] .felt-table,
+.felt-table{
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  border:1px solid color-mix(in srgb,var(--active-element-color,#65caff) 65%,#ffffff 10%);
+  background:
+    radial-gradient(ellipse at 50% 48%, color-mix(in srgb,var(--active-element-color,#65caff) 17%,transparent), transparent 56%),
+    linear-gradient(135deg,rgba(8,15,28,.55),rgba(8,13,25,.22) 48%,rgba(5,10,20,.58));
+  background-color:rgba(9,16,29,.26);
+  backdrop-filter:blur(13px) saturate(145%);
+  -webkit-backdrop-filter:blur(13px) saturate(145%);
+  box-shadow:inset 0 0 0 1px #ffffff18,inset 0 0 70px color-mix(in srgb,var(--active-element-color,#65caff) 13%,transparent),0 22px 65px #0009,0 0 34px color-mix(in srgb,var(--active-element-color,#65caff) 22%,transparent);
+  transition:border-color .65s ease,box-shadow .65s ease,background-color .65s ease;
+}
+.felt-table:before{
+  border-color:color-mix(in srgb,var(--active-element-color,#65caff) 42%,#ffffff 8%);
+  box-shadow:inset 0 0 35px color-mix(in srgb,var(--active-element-color,#65caff) 10%,transparent),0 0 20px color-mix(in srgb,var(--active-element-color,#65caff) 13%,transparent);
+  opacity:.72;
+}
+.felt-table:after{
+  content:"";position:absolute;inset:-35%;z-index:0;pointer-events:none;border:0;border-radius:50%;
+  background:conic-gradient(from 0deg,transparent 0 16%,color-mix(in srgb,var(--active-element-color,#65caff) 0%,transparent) 20%,color-mix(in srgb,var(--active-element-color,#65caff) 22%,transparent) 25%,transparent 34% 55%,color-mix(in srgb,var(--active-element-color,#65caff) 18%,transparent) 61%,transparent 68% 100%);
+  filter:blur(34px);opacity:.28;mix-blend-mode:screen;animation:stageLightSweep 18s linear infinite;
+}
+.table-glow{
+  z-index:0;inset:-30%;pointer-events:none;opacity:.72;filter:blur(30px);mix-blend-mode:screen;
+  background:
+    radial-gradient(ellipse at 18% 55%,color-mix(in srgb,var(--active-element-color,#65caff) 34%,transparent),transparent 38%),
+    radial-gradient(ellipse at 82% 45%,color-mix(in srgb,var(--table-player-color,#65aaff) 27%,transparent),transparent 40%),
+    radial-gradient(ellipse at 50% 8%,#ffffff13,transparent 36%);
+  animation:concertMist 9s ease-in-out infinite alternate;
+  transition:filter .6s ease,opacity .6s ease;
+}
+.felt-table[data-active-element="fire"] .table-glow{filter:blur(26px) saturate(155%);animation:fireStageMist 4.8s ease-in-out infinite alternate}
+.felt-table[data-active-element="water"] .table-glow{animation:waterStageMist 8s ease-in-out infinite alternate}
+.felt-table[data-active-element="earth"] .table-glow{animation:earthStageMist 10s ease-in-out infinite alternate}
+.felt-table[data-active-element="air"] .table-glow{animation:airStageMist 7s ease-in-out infinite alternate}
+.felt-table.player-color-lit{box-shadow:inset 0 0 0 1px #ffffff24,inset 0 0 85px color-mix(in srgb,var(--active-element-color,#65caff) 18%,transparent),0 20px 55px #020817bb,0 0 52px color-mix(in srgb,var(--table-player-color,var(--active-element-color,#65caff)) 38%,transparent)}
+.felt-table.card-led-flash{animation:stageCardImpact .78s cubic-bezier(.16,.78,.2,1)}
+.felt-table.card-led-flash .table-glow{opacity:1;filter:blur(17px) brightness(1.65) saturate(160%)}
+.felt-table .table-seats,.felt-table .deck-pile,.felt-table .discard-stack,.felt-table .suit-indicator,.felt-table .table-center-text,.felt-table .turn-banner,.felt-table .round-end,.felt-table .last-move-panel,.felt-table .table-fog,.felt-table .streak-flash,.felt-table .impact-flash,.felt-table .table-chat-overlay,.felt-table .leave-room-btn{z-index:2}
+@keyframes stageLightSweep{to{transform:rotate(360deg)}}
+@keyframes concertMist{from{transform:translate(-3%,2%) scale(.94)}to{transform:translate(3%,-2%) scale(1.08)}}
+@keyframes fireStageMist{from{transform:translate(-2%,3%) scale(.92);opacity:.55}to{transform:translate(2%,-3%) scale(1.13);opacity:.9}}
+@keyframes waterStageMist{from{transform:translate(-4%,1%) scale(1)}to{transform:translate(4%,-1%) scale(1.08)}}
+@keyframes earthStageMist{from{transform:translateY(2%) scale(.96)}to{transform:translateY(-2%) scale(1.06)}}
+@keyframes airStageMist{from{transform:translate(-3%,-2%) rotate(-4deg) scale(.98)}to{transform:translate(3%,2%) rotate(4deg) scale(1.08)}}
+@keyframes stageCardImpact{0%{filter:brightness(1)}22%{filter:brightness(1.25) saturate(1.3)}100%{filter:brightness(1)}}
+@media(prefers-reduced-motion:reduce){.felt-table:after,.table-glow{animation:none!important}.felt-table,.table-glow{transition:none!important}}

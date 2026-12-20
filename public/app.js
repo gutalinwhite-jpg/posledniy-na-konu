@@ -453,37 +453,8 @@ $('chatForm')?.addEventListener('submit', event => {
   if (!message) return;
   socket.emit('chatMessage', message); input.value = ''; input.focus();
 });
-const THEME_KEY = 'bridge-icon-theme';
-const applyTheme = theme => {
-  const safeTheme = ['classic','cyber','royal'].includes(theme) ? theme : 'classic';
-  document.body.dataset.theme = safeTheme;
-  try { localStorage.setItem(THEME_KEY, safeTheme); } catch {}
-  document.querySelectorAll('[data-theme-choice]').forEach(button => {
-    button.classList.toggle('active', button.dataset.themeChoice === safeTheme);
-  });
-};
-let savedTheme = 'classic';
-try { savedTheme = localStorage.getItem(THEME_KEY) || 'classic'; } catch {}
-applyTheme(savedTheme);
-const themeMenu = $('themeMenu');
-const themeButton = $('themeBtn');
-const closeThemeButton = $('closeThemeBtn');
-if (themeMenu && themeButton) {
-  themeButton.addEventListener('click', () => {
-    const opening = themeMenu.classList.contains('hidden');
-    themeMenu.classList.toggle('hidden', !opening);
-    themeButton.setAttribute('aria-expanded', String(opening));
-  });
-  themeMenu.addEventListener('click', event => {
-    const choice = event.target instanceof Element ? event.target.closest('[data-theme-choice]') : null;
-    if (!choice) return;
-    applyTheme(choice.dataset.themeChoice); SFX.play('select');
-  });
-}
-if (closeThemeButton && themeMenu) closeThemeButton.addEventListener('click', () => {
-  themeMenu.classList.add('hidden');
-  themeButton?.setAttribute('aria-expanded', 'false');
-});
+// Единый сценический стиль стола: пользовательские варианты оформления отключены.
+document.body.dataset.theme = 'stage';
 
 socket.on('state', s => {
   const prev = lastStreak; previousState = state;
@@ -742,10 +713,11 @@ function lightTableForCard(playerId, card) {
   const table = $('feltTable');
   if (!table || !card) return;
   const player = state?.players?.find(p => p.id === playerId);
-  if (player?.color) {
-    table.style.setProperty('--table-player-color', player.color);
-    table.classList.add('player-color-lit');
-  }
+  if (player?.color) table.style.setProperty('--table-player-color', player.color);
+  const element = ['fire','water','earth','air'].includes(player?.element) ? player.element : 'fire';
+  table.dataset.activeElement = element;
+  table.style.setProperty('--active-element-color', ({fire:'#ff7138',water:'#55baff',earth:'#a8c46a',air:'#d8eaff'})[element]);
+  table.classList.add('player-color-lit');
   const ledColor = ({ gold: '#ffd45a', purple: '#bd78ff', blue: '#54aaff', yellow: '#ffe45c', red: '#ff5364' })[cardGrade(card)];
   table.style.setProperty('--table-led-color', ledColor);
   table.classList.remove('card-led-flash');
@@ -873,8 +845,12 @@ function render() {
   }
   $('suitIndicator').textContent = suitGlyph[state.activeSuit] || '♣'; $('suitIndicator').style.color = ['hearts','diamonds'].includes(state.activeSuit) ? '#f08b83' : '#e1eee1';
   const current = state.players.find(p => p.id === state.currentPlayer);
-  $('feltTable').dataset.activeElement = ['fire','water','earth','air'].includes(current?.element) ? current.element : 'fire';
-  $('feltTable').style.setProperty('--active-element-color', ({fire:'#ff7138',water:'#55baff',earth:'#a8c46a',air:'#d8eaff'})[$('feltTable').dataset.activeElement]);
+  const activeElement = ['fire','water','earth','air'].includes(current?.element) ? current.element : 'fire';
+  $('feltTable').dataset.activeElement = activeElement;
+  const elementColor = ({fire:'#ff7138',water:'#55baff',earth:'#a8c46a',air:'#d8eaff'})[activeElement];
+  $('feltTable').style.setProperty('--active-element-color', elementColor);
+  if (current?.color) $('feltTable').style.setProperty('--table-player-color', current.color);
+  $('feltTable').classList.toggle('player-color-lit', state.phase === 'playing');
   $('tableMessage').textContent = state.phase === 'playing' ? (state.isMyTurn ? 'ТВОЙ ХОД' : `ХОДИТ ${current?.name || 'ИГРОК'}`) : state.phase === 'lobby' ? 'Ожидаем начало игры' : 'Карты подсчитаны';
   $('turnBanner').classList.toggle('hidden', state.phase !== 'playing'); $('turnBanner').textContent = state.phase === 'playing' ? (state.isMyTurn ? 'ВАШ ХОД' : `ХОД: ${current?.name || ''}`) : '';
   // Журнал ходов появляется чуть медленнее — проще следить за партией.
