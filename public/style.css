@@ -1642,3 +1642,65 @@ button:disabled{filter:saturate(.55)!important;box-shadow:inset 0 1px #ffffff10!
 .felt-table .streak-flash.streak-level-8,
 .felt-table .streak-flash.streak-level-9,
 .felt-table .streak-flash.streak-level-10 { filter: drop-shadow(0 0 11px #b94b467d) !important; }
+
+
+/* Bot difficulty selector */
+.bot-add-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid rgba(145,190,220,.2);border-radius:14px;background:rgba(9,18,31,.58)}
+.bot-add-controls label{font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted,#a9b8c8)}
+.bot-add-controls .mode-select{min-width:145px;max-width:190px}
+@media(max-width:620px){.bot-add-controls{width:100%;display:grid;grid-template-columns:1fr 1fr}.bot-add-controls label{grid-column:1/-1}.bot-add-controls .mode-select,.bot-add-controls button{width:100%;max-width:none}}
+
+/* Q_v23 — restored, readable MMORPG streak announcement */
+.felt-table .streak-flash{
+  z-index:60!important; position:absolute!important; top:8%!important; left:50%!important;
+  display:flex!important; align-items:center!important; justify-content:center!important; gap:clamp(7px,1.4vw,14px)!important;
+  width:max-content!important; max-width:min(94%,620px)!important; min-height:54px;
+  box-sizing:border-box; padding:11px clamp(14px,2.4vw,26px)!important;
+  overflow:visible!important; white-space:normal!important; text-align:center!important;
+  border:1px solid color-mix(in srgb,var(--streak-player-color,#b8e9ff) 62%,#dcecff)!important;
+  border-radius:15px!important;
+  background:linear-gradient(180deg,rgba(24,36,55,.97),rgba(7,14,26,.96))!important;
+  box-shadow:inset 0 1px 0 #ffffff26,inset 0 -8px 18px #02071188,0 8px 24px #000b,0 0 0 1px #91bde522,0 0 22px color-mix(in srgb,var(--streak-player-color,#b8e9ff) 35%,transparent)!important;
+  opacity:0; transform:translate(-50%,-8%) scale(.82); pointer-events:none;
+  font-family:Manrope,system-ui,sans-serif!important; letter-spacing:.025em!important;
+}
+.felt-table .streak-flash:before{
+  content:""; position:absolute; z-index:-1; inset:-12px -22px!important; width:auto!important;height:auto!important;
+  border-radius:24px; opacity:.72!important; filter:blur(13px)!important;
+  background:radial-gradient(ellipse at center,color-mix(in srgb,var(--streak-heat,#e8b85b) 38%,transparent),transparent 72%)!important;
+}
+.felt-table .streak-flash:after{
+  content:""; position:absolute; z-index:-1; inset:2px!important; width:auto!important;height:auto!important;
+  border:1px solid color-mix(in srgb,var(--streak-heat,#e8b85b) 48%,transparent); border-radius:11px;
+  opacity:.7!important; filter:none!important; background:linear-gradient(110deg,transparent,#ffffff0b,transparent)!important;
+}
+.streak-emblem{flex:0 0 auto;color:var(--streak-heat,#e8b85b);font-size:clamp(19px,3vw,27px);text-shadow:0 0 8px currentColor,0 0 17px currentColor}
+.streak-copy{min-width:0;color:var(--streak-player-color,#b8e9ff);font-size:clamp(12px,2.15vw,19px);font-weight:900;line-height:1.2;text-shadow:0 1px 3px #000,0 0 9px color-mix(in srgb,var(--streak-player-color,#b8e9ff) 35%,transparent)}
+.streak-multiplier{flex:0 0 auto;display:grid;place-items:center;min-width:42px;height:34px;padding:0 8px;border-radius:9px;
+  color:#fff6df;font:900 clamp(14px,2.3vw,20px) 'DM Mono',monospace;
+  background:linear-gradient(145deg,color-mix(in srgb,var(--streak-heat,#e8b85b) 35%,#26364d),#111c2c);
+  border:1px solid color-mix(in srgb,var(--streak-heat,#e8b85b) 65%,#ffffff);box-shadow:inset 0 1px #ffffff30,0 0 12px color-mix(in srgb,var(--streak-heat,#e8b85b) 35%,transparent)}
+.felt-table .streak-flash.show{animation:streakRpgReveal 2.65s cubic-bezier(.16,.84,.25,1) both!important}
+@keyframes streakRpgReveal{
+  0%{opacity:0;transform:translate(-50%,10%) scale(.72);filter:blur(5px) brightness(1.25)}
+  12%{opacity:1;transform:translate(-50%,-3%) scale(1.04);filter:blur(0) brightness(1.12)}
+  22%{transform:translate(-50%,0) scale(1)}
+  76%{opacity:1;transform:translate(-50%,0) scale(1)}
+  100%{opacity:0;transform:translate(-50%,-18%) scale(1.02);filter:blur(1px)}
+}
+/* Heat grows around the title, while the player's own color remains readable. */
+.streak-level-2{--streak-aura:rgba(255,215,105,.26)}
+.streak-level-3{--streak-aura:rgba(255,194,75,.32)}
+.streak-level-4{--streak-aura:rgba(255,160,67,.38)}
+.streak-level-5{--streak-aura:rgba(255,133,57,.44)}
+.streak-level-6{--streak-aura:rgba(255,105,49,.5)}
+.streak-level-7{--streak-aura:rgba(248,79,43,.56)}
+.streak-level-8{--streak-aura:rgba(239,58,39,.62)}
+.streak-level-9{--streak-aura:rgba(225,43,36,.68)}
+.streak-level-10{--streak-aura:rgba(255,57,38,.78)}
+.felt-table.streak-table-active .streak-flash:before{box-shadow:0 0 22px var(--streak-aura),0 0 42px var(--streak-aura)}
+@media(max-width:620px){
+ .felt-table .streak-flash{top:7%!important;max-width:94%!important;min-height:44px;padding:8px 10px!important;gap:7px!important;border-radius:12px!important}
+ .streak-copy{font-size:clamp(10px,3.1vw,14px)}.streak-multiplier{min-width:34px;height:29px;padding:0 5px;font-size:14px}.streak-emblem{font-size:18px}
+}
+@media(prefers-reduced-motion:reduce){.felt-table .streak-flash.show{animation:none!important;opacity:1;transform:translate(-50%,0)}}

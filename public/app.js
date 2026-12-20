@@ -533,7 +533,7 @@ $('inviteBtn').onclick = () => {
   if (tg?.openTelegramLink) tg.openTelegramLink(shareUrl); else if (navigator.share) navigator.share({ title: 'Последний на кону', text: `Присоединяйся к столу! Код: ${code}`, url: deepLink }).catch(() => window.open(shareUrl, '_blank')); else window.open(shareUrl, '_blank');
 };
 $('copyCodeBtn').onclick = async () => { SFX.play('click'); try { await navigator.clipboard.writeText(state?.code || $('roomCodeLabel').textContent); toast('Код комнаты скопирован'); } catch { toast('Код комнаты: ' + (state?.code || '')); } };
-$('addBotBtn').onclick = () => { SFX.play('click'); socket.emit('addBot'); };
+$('addBotBtn').onclick = () => { SFX.play('click'); socket.emit('addBot', { difficulty: $('botDifficulty')?.value || 'normal' }); };
 $('startBtn').onclick = () => { SFX.play('ui'); socket.emit('startGame'); };
 $('playerColorOptions').addEventListener('click', event => {
   const button = event.target.closest('[data-color-id]');
@@ -662,7 +662,7 @@ function showStreak(text, count = 2, playerColor = '#87ffd0') {
   const level = Math.max(2, Math.min(Number(count) || 2, 10));
   const el = $('streakFlash');
   const table = $('feltTable');
-  el.textContent = text;
+  el.innerHTML = `<span class="streak-emblem" aria-hidden="true">✦</span><span class="streak-copy">${escapeHTML(text)}</span><strong class="streak-multiplier">×${level}</strong>`;
   el.style.setProperty('--streak-player-color', playerColor);
   el.style.setProperty('--streak-heat', ['','#ffe36b','#ffcf55','#ffb64b','#ff9b3d','#ff8035','#ff6630','#ff4e2c','#f83a2b','#ec2927','#d91620'][level]);
   el.className = `streak-flash streak-level-${level}`;
