@@ -472,6 +472,7 @@ socket.on('state', s => {
     clearTimeout(tableLedTimer);
   }
   const oldIds = new Set((previousState?.hand || []).map(c => c.id));
+  if (previousState && s.hand && previousState.hand && s.hand.length < previousState.hand.length) selected = [];
   newlyDrawnCardIds = new Set((s.hand || []).filter(c => !oldIds.has(c.id)).map(c => c.id));
   const discardChanged = previousState?.discard?.[0]?.id !== s.discard?.[0]?.id && Boolean(s.discard?.[0]);
   const previousActor = previousState?.players?.find(p => p.id === previousState?.currentPlayer);
@@ -541,20 +542,24 @@ $('playerColorOptions').addEventListener('click', event => {
 });
 $('nextRoundBtn').onclick = () => { if (state?.isReadyNextRound) return; SFX.play('ui'); socket.emit('readyNextRound'); };
 const leaveMatch = () => { if (confirm('Покинуть этот матч? Если партия уже началась, это будет считаться выбыванием.')) socket.emit('leaveRoom'); };
-// На мобильных Telegram WebView click по веерным картам иногда терялся
-// из-за перекрывающихся transform-слоёв. Используем pointerup и нормализуем ID.
-$('handCards').addEventListener('pointerup', e => {
-  const cardEl = e.target instanceof Element ? e.target.closest('.playing-card[data-card-id]') : null;
+// Единый делегированный click для мыши и touch. pointerup на iOS/Telegram
+// WebView мог теряться/дублироваться на веерных transform-картах, из-за чего
+// выделение сбрасывалось до нажатия «Сыграть выбранные».
+$('handCards').addEventListener('click', e => {
+  const target = e.target instanceof Element ? e.target : null;
+  const cardEl = target?.closest('.playing-card[data-card-id]');
   if (!cardEl || !state?.isMyTurn || state.phase !== 'playing') return;
   const cardId = String(cardEl.dataset.cardId || '');
   const card = state.hand.find(item => String(item.id) === cardId);
   if (!card) return;
   e.preventDefault();
-  selected = selected.some(x => String(x) === cardId)
+  e.stopPropagation();
+  const alreadySelected = selected.some(x => String(x) === cardId);
+  selected = alreadySelected
     ? selected.filter(x => String(x) !== cardId)
     : [...selected, card.id];
-  SFX.play('select');
   selectedSuit = null;
+  SFX.play('select');
   $('suitPicker').classList.add('hidden');
   renderHand();
 });
@@ -565,7 +570,7 @@ function requestDrawFromDeck() {
   selected = []; SFX.play('draw'); socket.emit('drawCards');
 }
 function canDrawFromDeck(s) {
-  return Boolean(s.isMyTurn && s.phase === 'playing' && !s.hasDrawnThisTurn && !s.initialOpeningPending && !s.needsSuitChoice && !(s.mustCloseSeven && s.hasPlayableCard) && s.deckCount > 0);
+  return Boolean(s.isMyTurn && s.phase === 'playing' && !s.hasDrawnThisTurn && !s.roundFirstMovePending && !s.initialOpeningPending && !s.needsSuitChoice && !(s.mustCloseSeven && s.hasPlayableCard) && s.deckCount > 0);
 }
 $('deckPile').addEventListener('click', requestDrawFromDeck);
 $('deckPile').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && canDrawFromDeck(state || {})) { e.preventDefault(); requestDrawFromDeck(); } });
@@ -590,11 +595,19 @@ function selectionNeedsJackSuit() {
   return false;
 }
 $('playBtn').onclick = () => {
-  if (!selected.length) return toast('Сначала выберите карты в руке.');
-  const cardIds = selected.map(id => state?.hand?.find(card => String(card.id) === String(id))?.id).filter(id => id != null);
-  if (!cardIds.length) return toast('Выбранная карта больше не находится в руке. Выберите её ещё раз.');
-  socket.emit('playCards', { cardIds, declaredSuit: null });
-  selected = []; selectedSuit = null; $('suitPicker').classList.add('hidden');
+  const selectedIds = [...new Set(selected.map(String))];
+  if (!selectedIds.length) return toast('Сначала выберите карты в руке.');
+  const chosen = selectedIds.map(id => state?.hand?.find(card => String(card.id) === id)).filter(Boolean);
+  if (chosen.length !== selectedIds.length) { selected = chosen.map(card => card.id); renderHand(); return toast('Обновил выбор карт. Проверь выделение и повтори ход.'); }
+  if (!chosen.length) return toast('Выбранная карта больше не находится в руке. Выберите её ещё раз.');
+  // При стартовом ходе старшая бубна должна идти первой независимо от порядка нажатий.
+  if (state?.initialOpeningPending && state?.openingCardId) {
+    const openingIndex = chosen.findIndex(card => String(card.id) === String(state.openingCardId));
+    if (openingIndex >= 0) chosen.unshift(...chosen.splice(openingIndex, 1));
+  }
+  socket.emit('playCards', { cardIds: chosen.map(card => card.id), declaredSuit: null });
+  // Не очищаем выбор до подтверждения сервера: при отказе игрок не теряет выделенные карты.
+  selected = chosen.map(card => card.id); selectedSuit = null; $('suitPicker').classList.add('hidden');
 };
 document.querySelectorAll('.suit-picker button').forEach(btn => btn.onclick = () => {
   selectedSuit = btn.dataset.suit; $('suitPicker').classList.add('hidden');
@@ -912,13 +925,13 @@ function renderHand() {
     (handSuitOrder[a.suit] ?? 9) - (handSuitOrder[b.suit] ?? 9)
   );
   if (handChanged) {
-    $('handCards').innerHTML = sortedHand.map(c => cardHTML(c, `${selected.includes(c.id) ? 'selected' : ''} ${newlyDrawnCardIds.has(c.id) ? 'card-enter' : ''} ${c.playable ? 'playable-card' : ''}`)).join('');
+    $('handCards').innerHTML = sortedHand.map(c => cardHTML(c, `${selected.some(id => String(id) === String(c.id)) ? 'selected' : ''} ${newlyDrawnCardIds.has(c.id) ? 'card-enter' : ''} ${c.playable ? 'playable-card' : ''}`)).join('');
     lastHandRenderKey = handKey;
   }
   if (newlyDrawnCardIds.size) setTimeout(() => newlyDrawnCardIds.clear(), 650);
   $('handCount').textContent = `${state.hand.length} карт`; $('drawBtn').disabled = !canDrawFromDeck(state); $('drawBtn').classList.add('hidden'); $('passBtn').disabled = !state.isMyTurn || state.phase !== 'playing' || !state.hasDrawnThisTurn || state.mustCloseSeven;
   $('playBtn').disabled = !state.isMyTurn || state.phase !== 'playing' || !selected.length; $('clearBtn').disabled = !selected.length;
-  $('handHint').textContent = state.needsSuitChoice ? 'Валет уже на столе — выбери масть.' : state.mustCloseSeven ? 'Ты обязан закрыть семёрку. Если подходящей карты нет, добирай до подходящей.' : state.initialOpeningPending ? 'Первый ход: обязательно начни со старшей бубны. Её можно дополнить парными картами; добор недоступен.' : state.isMyTurn ? (state.hasPlayableCard ? (state.hasDrawnThisTurn ? 'После добора можешь сыграть карту или пропустить ход.' : 'Есть чем ходить: сыграй карту или добери одну, а затем сможешь сыграть либо пропустить.') : (state.hasDrawnThisTurn ? 'После добора можешь пропустить ход.' : 'Ходить нечем — сначала обязательно возьми одну карту. После добора можно сыграть или пропустить.')) : 'Ожидай своей очереди';
+  $('handHint').textContent = state.needsSuitChoice ? 'Валет уже на столе — выбери масть.' : state.mustCloseSeven ? 'Ты обязан закрыть семёрку. Если подходящей карты нет, добирай до подходящей.' : (state.initialOpeningPending || state.roundFirstMovePending) ? (state.initialOpeningPending ? 'Первый ход: обязательно начни со старшей бубны. Её можно дополнить парными картами; добор недоступен.' : 'Первый ход раунда: сначала выложи карту, добор пока недоступен.') : state.isMyTurn ? (state.hasPlayableCard ? (state.hasDrawnThisTurn ? 'После добора можешь сыграть карту или пропустить ход.' : 'Есть чем ходить: сыграй карту или добери одну, а затем сможешь сыграть либо пропустить.') : (state.hasDrawnThisTurn ? 'После добора можешь пропустить ход.' : 'Ходить нечем — сначала обязательно возьми одну карту. После добора можно сыграть или пропустить.')) : 'Ожидай своей очереди';
 }
 function renderStats() {
   if (!statsData) return; const m = statsData.me;
