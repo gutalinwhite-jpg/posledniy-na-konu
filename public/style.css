@@ -1592,3 +1592,29 @@ button:disabled{filter:saturate(.55)!important;box-shadow:inset 0 1px #ffffff10!
 .streak-flash.streak-level-10{color:#fff4d6;text-shadow:0 0 7px #fff,0 0 18px #ffe7a1,0 0 38px #ffb84d,0 0 68px #ff6b36,0 0 100px #a95cff;filter:drop-shadow(0 0 18px #fff0b8) drop-shadow(0 0 38px #a95cff);animation:streakOverCards 2.8s cubic-bezier(.12,.9,.18,1) both!important}
 .felt-table.streak-table-active[data-streak-level="10"]:before{animation:streakTablePulse .72s ease-in-out 3}
 @media(prefers-reduced-motion:reduce){.felt-table.streak-table-active:before,.felt-table.streak-table-active:after,.felt-table.streak-table-active .table-glow{animation:none!important}.felt-table .streak-flash.show{animation:none!important;opacity:1;transform:translate(-50%,0)}}
+
+/* Player-colored streak title with escalating yellow-to-fire aura. */
+.felt-table .streak-flash{
+  color:var(--streak-player-color,#87ffd0)!important;
+  -webkit-text-stroke:.45px color-mix(in srgb,var(--streak-player-color,#87ffd0),white 28%);
+  text-shadow:0 0 3px #fff8,0 0 10px var(--streak-player-color),0 0 24px var(--streak-player-color),0 2px 8px #05080c;
+}
+.felt-table .streak-flash:before{
+  width:clamp(170px,42vw,520px);height:clamp(58px,13vw,150px);
+  background:radial-gradient(ellipse,var(--streak-heat,#ffe36b)88 0, color-mix(in srgb,var(--streak-heat,#ffe36b),transparent 42%) 28%,transparent 72%);
+  opacity:.72;filter:blur(19px);
+}
+.felt-table .streak-flash:after{
+  width:clamp(130px,32vw,390px);height:clamp(38px,9vw,100px);
+  background:radial-gradient(ellipse,color-mix(in srgb,var(--streak-heat,#ffe36b),white 35%) 0,transparent 70%);
+  opacity:.8;filter:blur(11px);
+}
+.felt-table .streak-flash.streak-level-2{filter:drop-shadow(0 0 9px #ffd85b88)}
+.felt-table .streak-flash.streak-level-3{filter:drop-shadow(0 0 13px #ffc34b99)}
+.felt-table .streak-flash.streak-level-4{filter:drop-shadow(0 0 17px #ffad4299)}
+.felt-table .streak-flash.streak-level-5{filter:drop-shadow(0 0 21px #ff913bba)}
+.felt-table .streak-flash.streak-level-6{filter:drop-shadow(0 0 25px #ff7434cc)}
+.felt-table .streak-flash.streak-level-7{filter:drop-shadow(0 0 30px #ff5b2fee)}
+.felt-table .streak-flash.streak-level-8{filter:drop-shadow(0 0 35px #f8442bee)}
+.felt-table .streak-flash.streak-level-9{filter:drop-shadow(0 0 42px #ed3028)}
+.felt-table .streak-flash.streak-level-10{filter:drop-shadow(0 0 18px #fff4c4) drop-shadow(0 0 42px #ed3028) drop-shadow(0 0 68px #d91620)}

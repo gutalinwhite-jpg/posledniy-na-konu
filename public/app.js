@@ -170,7 +170,7 @@ const SFX = (() => {
     else stopAmbient(false);
   }
 
-  function play(name) {
+  function play(name, level = 2) {
     if (muted) return;
     ensure();
     switch (name) {
@@ -288,13 +288,20 @@ const SFX = (() => {
         tone(392, 0.24, 'sine', 0.016);
         tone(587, 0.32, 'sine', 0.012, 0.09);
         break;
-      case 'streak':
-        bass(98, 0.6, 0.04);
-        rune(392, 0.34, 0.026);
-        rune(494, 0.36, 0.025, 0.09);
-        rune(587, 0.4, 0.023, 0.18);
-        rune(784, 0.48, 0.022, 0.29);
+      case 'streak': {
+        const intensity = Math.max(2, Math.min(10, Number(level) || 2));
+        const pitch = 1 + (intensity - 2) * 0.055;
+        const power = 0.85 + (intensity - 2) * 0.055;
+        bass(82 + intensity * 3, 0.48 + intensity * 0.035, 0.035 * power);
+        rune(330 * pitch, 0.3, 0.021 * power);
+        rune(415 * pitch, 0.34, 0.022 * power, 0.075);
+        rune(523 * pitch, 0.38, 0.023 * power, 0.15);
+        rune(659 * pitch, 0.42, 0.024 * power, 0.225);
+        rune(784 * pitch, 0.48, 0.025 * power, 0.3);
+        if (intensity >= 6) rune(988 * pitch, 0.52, 0.022 * power, 0.38);
+        if (intensity >= 9) rune(1175 * pitch, 0.62, 0.024 * power, 0.46);
         break;
+      }
       case 'roundWin':
         bass(98, 0.8, 0.045);
         rune(196, 0.55, 0.028);
@@ -490,8 +497,8 @@ socket.on('state', s => {
   if (current && current.count >= 2 && (!prev || prev.playerId !== current.playerId || current.count > prev.count)) {
     const player = s.players.find(p => p.id === current.playerId); const name = player?.name || 'Игрок';
     const text = current.count === 2 ? `${name} ДЕЛАЕТ ДАБЛСТРИК` : current.count === 3 ? `${name} ДЕЛАЕТ ТРИПЛСТРИК` : current.count === 4 ? `${name} ДЕЛАЕТ УЛЬТАСТРИК` : `${name} УЛЬТУЕТ ×${current.count}`;
-    showStreak(text, current.count);
-    SFX.play('streak');
+    showStreak(text, current.count, player?.color || '#87ffd0');
+    SFX.play('streak', current.count);
   }
   // Звук «твой ход»
   if (!wasMyTurn && s.isMyTurn && s.phase === 'playing') SFX.play('turn');
@@ -638,11 +645,13 @@ function showCardImpact(card) {
   el.classList.add('show');
   clearTimeout(el._timer); el._timer = setTimeout(() => el.classList.remove('show'), 1250);
 }
-function showStreak(text, count = 2) {
+function showStreak(text, count = 2, playerColor = '#87ffd0') {
   const level = Math.max(2, Math.min(Number(count) || 2, 10));
   const el = $('streakFlash');
   const table = $('feltTable');
   el.textContent = text;
+  el.style.setProperty('--streak-player-color', playerColor);
+  el.style.setProperty('--streak-heat', ['','#ffe36b','#ffcf55','#ffb64b','#ff9b3d','#ff8035','#ff6630','#ff4e2c','#f83a2b','#ec2927','#d91620'][level]);
   el.className = `streak-flash streak-level-${level}`;
   if (table) {
     table.classList.remove('streak-table-active');
