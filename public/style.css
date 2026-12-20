@@ -1507,3 +1507,46 @@ body.in-game .table-seat,body.in-game .discard-stack,body.in-game .deck-pile,bod
 .playing-card.declared-suit-spades>div,
 .playing-card.declared-suit-spades .card-center,
 .playing-card.declared-suit-spades .corner-bottom { color:#273b55 !important; }
+
+/* Q_v15 — softer card reds and cohesive arcane MMORPG controls */
+:root{
+  --neon-red:#e98a91;
+  --grade-red:#e87986;
+  --ui-metal-1:#263b59;
+  --ui-metal-2:#17263e;
+  --ui-cyan:#78c9e8;
+  --ui-violet:#b99af0;
+}
+.playing-card.grade-red{--grade-color:#e87986;--grade-rgb:232,121,134}
+.flying-card.trail-grade-red{box-shadow:0 0 13px #e87986bb,0 0 28px #d96f80aa,0 7px 18px #0008}
+.table-fog.fog-grade-red{background:radial-gradient(ellipse,#e87986bb 0%,#bd687d55 30%,transparent 72%)}
+.felt-table:has(.table-fog.active.fog-grade-red){--table-neon:#e87986;box-shadow:inset 0 0 0 2px #e8798680,inset 0 0 42px #241018,0 0 0 2px #e8798699,0 0 26px #d96f8066,0 0 58px #bd687d2b,0 18px 48px #000b}
+.impact-flash.grade-red{--impact-color:#e87986;--impact-glow:#d96f80bb}
+.playing-card.red,.playing-card.declared-suit-hearts>div,.playing-card.declared-suit-hearts .card-center,.playing-card.declared-suit-hearts .corner-bottom,.playing-card.declared-suit-diamonds>div,.playing-card.declared-suit-diamonds .card-center,.playing-card.declared-suit-diamonds .corner-bottom{color:#c96b75!important}
+/* Primary actions: dark enchanted metal, cool luminous edge, high-contrast type. */
+.primary-btn,.primary-btn:hover,.chat-form button{
+  color:#f1f6ff!important;
+  background:linear-gradient(155deg,#344d70 0%,#223754 48%,#17283f 100%)!important;
+  border:1px solid #83c9e8!important;
+  border-radius:11px!important;
+  box-shadow:inset 0 1px 0 #ffffff35,inset 0 -2px 8px #07142666,0 0 0 1px #5b9cc455,0 0 16px #68bce833,0 7px 18px #0008!important;
+  text-shadow:0 1px 2px #071426,0 0 9px #8bd9f066;
+}
+.primary-btn:hover,.chat-form button:hover{filter:brightness(1.12)!important;box-shadow:inset 0 1px 0 #ffffff44,0 0 0 1px #83c9e877,0 0 22px #68bce855,0 9px 22px #0009!important}
+.primary-btn:active,.chat-form button:active{transform:translateY(1px)}
+.secondary-btn,.icon-btn,.mini-action,.suit-picker button,.telegram-invite-btn,.leave-room-btn{
+  color:#dce9fa!important;
+  background:linear-gradient(155deg,#202f49 0%,#151f33 100%)!important;
+  border:1px solid #718eaf99!important;
+  border-radius:10px!important;
+  box-shadow:inset 0 1px 0 #ffffff18,0 0 10px #5a91c51c,0 5px 13px #0006!important;
+}
+.secondary-btn:hover,.icon-btn:hover,.mini-action:hover,.suit-picker button:hover,.telegram-invite-btn:hover,.leave-room-btn:hover{
+  color:#f5fbff!important;border-color:#86cce9!important;filter:brightness(1.12)!important;
+  box-shadow:inset 0 1px 0 #ffffff24,0 0 15px #65bde844,0 6px 16px #0007!important;
+}
+button:focus-visible{outline:2px solid #9bdcf2!important;outline-offset:3px;box-shadow:0 0 0 4px #65bde833,0 0 18px #65bde855!important}
+button:disabled{filter:saturate(.55)!important;box-shadow:inset 0 1px #ffffff10!important}
+#playBtn,.action-row #playBtn{background:linear-gradient(155deg,#344d70,#223754 48%,#17283f)!important;color:#f1f6ff!important;border:1px solid #83c9e8!important;box-shadow:inset 0 1px 0 #ffffff35,0 0 0 1px #5b9cc455,0 0 17px #68bce844,0 7px 20px #0008!important}
+.mode-launch-btn.duel-launch{background:linear-gradient(145deg,#30294d,#1b2942)!important;border-color:#b99af0aa!important;box-shadow:inset 0 1px #ffffff22,0 0 17px #a88be833!important}
+.mode-launch-btn.kubrik-launch{background:linear-gradient(145deg,#1d3b4b,#192b43)!important;border-color:#78c9e8aa!important;box-shadow:inset 0 1px #ffffff22,0 0 17px #68bce833!important}
