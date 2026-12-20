@@ -527,12 +527,18 @@ $('playerColorOptions').addEventListener('click', event => {
 });
 $('nextRoundBtn').onclick = () => { if (state?.isReadyNextRound) return; SFX.play('ui'); socket.emit('readyNextRound'); };
 const leaveMatch = () => { if (confirm('Покинуть этот матч? Если партия уже началась, это будет считаться выбыванием.')) socket.emit('leaveRoom'); };
-$('handCards').addEventListener('click', e => {
-  const cardEl = e.target.closest('.playing-card');
+// На мобильных Telegram WebView click по веерным картам иногда терялся
+// из-за перекрывающихся transform-слоёв. Используем pointerup и нормализуем ID.
+$('handCards').addEventListener('pointerup', e => {
+  const cardEl = e.target instanceof Element ? e.target.closest('.playing-card[data-card-id]') : null;
   if (!cardEl || !state?.isMyTurn || state.phase !== 'playing') return;
-  const id = cardEl.dataset.cardId;
-  if (!id || !state.hand.some(card => card.id === id)) return;
-  selected = selected.includes(id) ? selected.filter(x => x !== id) : [...selected, id];
+  const cardId = String(cardEl.dataset.cardId || '');
+  const card = state.hand.find(item => String(item.id) === cardId);
+  if (!card) return;
+  e.preventDefault();
+  selected = selected.some(x => String(x) === cardId)
+    ? selected.filter(x => String(x) !== cardId)
+    : [...selected, card.id];
   SFX.play('select');
   selectedSuit = null;
   $('suitPicker').classList.add('hidden');
@@ -570,8 +576,10 @@ function selectionNeedsJackSuit() {
   return false;
 }
 $('playBtn').onclick = () => {
-  if (!selected.length) return toast('Сначала выберите карты.');
-  socket.emit('playCards', { cardIds: selected, declaredSuit: null });
+  if (!selected.length) return toast('Сначала выберите карты в руке.');
+  const cardIds = selected.map(id => state?.hand?.find(card => String(card.id) === String(id))?.id).filter(id => id != null);
+  if (!cardIds.length) return toast('Выбранная карта больше не находится в руке. Выберите её ещё раз.');
+  socket.emit('playCards', { cardIds, declaredSuit: null });
   selected = []; selectedSuit = null; $('suitPicker').classList.add('hidden');
 };
 document.querySelectorAll('.suit-picker button').forEach(btn => btn.onclick = () => {

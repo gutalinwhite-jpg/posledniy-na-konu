@@ -1321,3 +1321,8 @@ body.in-game .turn-banner{isolation:isolate;z-index:8;line-height:1.2;min-height
 .deck-pile:focus-visible{outline:2px solid #d9f59a;outline-offset:7px;border-radius:9px}
 @keyframes deckReadyPulse{0%,100%{filter:drop-shadow(0 0 5px #c8f16977) drop-shadow(0 0 12px #9eea6a55)}50%{filter:drop-shadow(0 0 10px #d9ff9c) drop-shadow(0 0 23px #9eea6acc)}}
 @media(prefers-reduced-motion:reduce){.deck-pile.deck-draw-available{animation:none!important}}
+
+/* Надёжный выбор карт касанием в Telegram/iOS WebView */
+.hand-cards .playing-card{touch-action:manipulation;pointer-events:auto;-webkit-tap-highlight-color:transparent}
+.hand-cards .playing-card:nth-child(n){position:relative}
+.hand-cards .playing-card.selected{z-index:20}
