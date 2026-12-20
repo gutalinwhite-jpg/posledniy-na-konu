@@ -696,10 +696,16 @@ function showStreak(text, count = 2, style = 'blue', element = 'fire') {
   const level = Math.max(2, Math.min(Number(count) || 2, 10));
   const el = $('streakFlash');
   const table = $('feltTable');
-  const elementMeta = { fire: ['🔥','fire'], water: ['💧','water'], earth: ['🪨','earth'], air: ['🌪️','air'] }[element] || ['🔥','fire'];
+  element = ['fire','water','earth','air'].includes(element) ? element : 'fire';
+  const elementMeta = { fire: ['🔥','fire'], water: ['💧','water'], earth: ['🪨','earth'], air: ['🌪️','air'] }[element];
+  const elementalArt = {
+    water: `<span class="streak-element-art water-art" aria-hidden="true"><i></i><i></i><i></i><b>〰</b></span>`,
+    earth: `<span class="streak-element-art earth-art" aria-hidden="true"><i></i><i></i><i></i><b>◆</b></span>`,
+    air: `<span class="streak-element-art air-art" aria-hidden="true"><i></i><i></i><i></i><b>〰</b></span>`
+  };
   el.innerHTML = element === 'fire'
     ? `<span class="streak-flame-core" aria-hidden="true"></span><strong class="streak-multiplier" aria-label="Стрик ×${level}">×${level}</strong>`
-    : `<span class="streak-element-symbol streak-element-${elementMeta[1]}" aria-hidden="true">${elementMeta[0]}</span><strong class="streak-multiplier" aria-label="Стрик ×${level}">×${level}</strong>`;
+    : `${elementalArt[element] || elementalArt.air}<strong class="streak-multiplier" aria-label="Стрик ×${level}">×${level}</strong>`;
   const palette = { blue: ['#54aaff','#1678ff'], red: ['#ff6868','#ed1838'], green: ['#65efaa','#13b96c'] };
   const chosen = palette[style] || palette.blue;
   const intensity = Math.min(2.8, 0.72 + (level - 1) * 0.23);
@@ -766,10 +772,14 @@ function showMatchIntro(s) {
     const avatar = player.photoUrl
       ? `<img src="${escapeHTML(player.photoUrl)}" alt="">`
       : `<span>${player.isBot ? '◈' : escapeHTML((player.name || 'И').slice(0,1).toUpperCase())}</span>`;
-    list.innerHTML = `<article class="intro-sequence-card avatar-phase"><div class="intro-avatar">${avatar}</div><div class="intro-sequence-copy" aria-live="polite"></div></article>`;
+    const element = ['fire','water','earth','air'].includes(player.element) ? player.element : 'fire';
+    const elementMeta = { fire: ['🔥','ОГОНЬ','#ff7138'], water: ['🌊','ВОДА','#55baff'], earth: ['🪨','ЗЕМЛЯ','#a8c46a'], air: ['🌪️','ВОЗДУХ','#d8eaff'] }[element];
+    list.innerHTML = `<article class="intro-sequence-card avatar-phase element-${element}"><div class="intro-element-aura" aria-hidden="true"><i></i><i></i><i></i><b>${elementMeta[0]}</b></div><div class="intro-element-label">${elementMeta[1]}</div><div class="intro-avatar">${avatar}</div><div class="intro-sequence-copy" aria-live="polite"></div></article>`;
     const card = list.firstElementChild;
     const copy = card.querySelector('.intro-sequence-copy');
-    card.style.setProperty('--player-color', player.color || '#d8c17c');
+    overlay.dataset.element = element;
+    overlay.style.setProperty('--intro-element-color', elementMeta[2]);
+    card.style.setProperty('--player-color', elementMeta[2]);
     SFX.play('introAvatar');
     introTimer = setTimeout(() => {
       card.classList.replace('avatar-phase', 'profile-phase');

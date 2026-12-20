@@ -1856,3 +1856,72 @@ button:active { transform: translate3d(0,1px,0) scale(.985); }
 .player-streak.element-water { color:#7bd4ff; text-shadow:0 0 9px #168cff,0 0 18px #168cff; }
 .player-streak.element-earth { color:#c6df87; text-shadow:0 0 9px #759b3e,0 0 18px #759b3e; }
 .player-streak.element-air { color:#e2f2ff; text-shadow:0 0 9px #83caff,0 0 18px #83caff; }
+
+/* v34 — elemental streak choreography and player introductions */
+.felt-table .streak-flash[data-element="water"],
+.felt-table .streak-flash[data-element="earth"],
+.felt-table .streak-flash[data-element="air"] {
+  overflow:visible; border-color:color-mix(in srgb,var(--streak-player-color) 72%,white);
+  background:radial-gradient(ellipse at 50% 65%,color-mix(in srgb,var(--streak-player-color) 23%,transparent),#07121de8 72%);
+  box-shadow:0 0 22px color-mix(in srgb,var(--streak-player-color) 35%,transparent),inset 0 0 24px color-mix(in srgb,var(--streak-player-color) 12%,transparent);
+}
+.streak-element-art{position:absolute;z-index:-1;left:50%;top:50%;width:clamp(120px,20vw,210px);height:clamp(100px,17vw,180px);transform:translate(-50%,-52%);pointer-events:none;display:block;}
+.streak-element-art b{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:900 clamp(48px,8vw,88px) Georgia;color:var(--streak-player-color);text-shadow:0 0 9px #fff9,0 0 22px var(--streak-player-color),0 0 48px var(--streak-player-color);}
+.streak-element-art i{position:absolute;display:block;left:50%;top:50%;border:3px solid var(--streak-player-color);opacity:0;border-radius:50%;}
+/* Water: layered wave crest rises, rolls forward and dissolves into spray. */
+.water-art i{width:72%;height:28%;border-color:#7ee5ff transparent transparent;border-radius:50% 50% 0 0;filter:drop-shadow(0 0 8px #2aaaff);animation:waterWaveRise 1.15s cubic-bezier(.2,.7,.25,1) infinite;}
+.water-art i:nth-child(1){margin:-5% 0 0 -36%;animation-delay:-.72s}
+.water-art i:nth-child(2){margin:4% 0 0 -36%;width:86%;animation-delay:-.38s;opacity:.7}
+.water-art i:nth-child(3){margin:14% 0 0 -36%;width:100%;animation-delay:0s;opacity:.45}
+.water-art b{animation:waterCrest 1.15s ease-in-out infinite;text-shadow:0 0 10px #d8f8ff,0 0 28px #28aaff,0 0 55px #0876d8}
+@keyframes waterWaveRise{0%{transform:translate(-50%,35%) scaleX(.55) scaleY(.5);opacity:0}28%{opacity:.9}68%{transform:translate(-50%,-28%) scaleX(1.12) scaleY(1.2);opacity:.85}100%{transform:translate(-50%,-65%) scaleX(1.35) scaleY(.7);opacity:0}}
+@keyframes waterCrest{0%,100%{transform:translate(-50%,-42%) scale(.78) rotate(-8deg);filter:brightness(.8)}50%{transform:translate(-50%,-62%) scale(1.18) rotate(5deg);filter:brightness(1.65)}}
+/* Earth: stone fragments assemble around the number, then crumble away. */
+.earth-art i{width:25%;height:25%;background:linear-gradient(145deg,#e1efae,#789a49 58%,#344b27);border:1px solid #d5eaa0;border-radius:5px 12px 5px 10px;box-shadow:0 0 14px #9abd5c88;animation:earthShard .95s cubic-bezier(.15,.8,.2,1) infinite;}
+.earth-art i:nth-child(1){margin:-34% 0 0 -38%;--sx:-36px;--sy:-24px;animation-delay:-.62s}
+.earth-art i:nth-child(2){margin:10% 0 0 12%;--sx:38px;--sy:18px;animation-delay:-.3s}
+.earth-art i:nth-child(3){margin:-6% 0 0 -8%;--sx:0px;--sy:38px;animation-delay:0s}
+.earth-art b{color:#d8f0a0;animation:earthCore .95s ease-in-out infinite;text-shadow:0 0 12px #d4ef9a,0 0 34px #779d43}
+@keyframes earthShard{0%{transform:translate(var(--sx),var(--sy)) rotate(-35deg) scale(.15);opacity:0}35%{opacity:1}65%{transform:translate(0,0) rotate(8deg) scale(1.12);opacity:1}100%{transform:translate(calc(var(--sx)*-.55),calc(var(--sy)*-.8)) rotate(55deg) scale(.25);opacity:0}}
+@keyframes earthCore{0%,100%{transform:translate(-50%,-50%) scale(.82)}45%{transform:translate(-50%,-56%) scale(1.2)}70%{transform:translate(-50%,-50%) scale(1)}}
+/* Air: three expanding vortices spiral in and sweep out. */
+.air-art i{width:36%;height:36%;border-width:3px;border-color:#e8f7ff #9bdcff transparent transparent;box-shadow:0 0 13px #83caff;animation:airVortex 1.05s cubic-bezier(.2,.65,.25,1) infinite;}
+.air-art i:nth-child(1){animation-delay:-.7s}
+.air-art i:nth-child(2){width:55%;height:55%;animation-delay:-.35s}
+.air-art i:nth-child(3){width:76%;height:76%;animation-delay:0s}
+.air-art b{animation:airGlyph 1.05s ease-in-out infinite;text-shadow:0 0 12px #fff,0 0 32px #81caff}
+@keyframes airVortex{0%{transform:translate(-50%,-50%) rotate(-150deg) scale(.2);opacity:0}25%{opacity:.95}75%{transform:translate(-50%,-50%) rotate(100deg) scale(1.18);opacity:.8}100%{transform:translate(-50%,-50%) rotate(250deg) scale(1.45);opacity:0}}
+@keyframes airGlyph{0%,100%{transform:translate(-50%,-50%) rotate(-18deg) scale(.8)}50%{transform:translate(-50%,-56%) rotate(18deg) scale(1.2)}}
+
+/* Element-themed intro: each player gets their own full-screen atmosphere. */
+.match-intro{--intro-element-color:#ff7138;overflow:hidden;background:radial-gradient(ellipse at 50% 46%,color-mix(in srgb,var(--intro-element-color) 25%,#101b25) 0%,#080d16 68%);transition:background .35s ease;}
+.match-intro:before,.match-intro:after{content:"";position:absolute;pointer-events:none;border-radius:50%;z-index:0;}
+.match-intro:before{width:min(78vw,720px);height:min(78vw,720px);border:1px solid color-mix(in srgb,var(--intro-element-color) 50%,transparent);box-shadow:0 0 45px color-mix(in srgb,var(--intro-element-color) 24%,transparent),inset 0 0 65px color-mix(in srgb,var(--intro-element-color) 12%,transparent);animation:introElementOrbit 9s linear infinite;}
+.match-intro:after{inset:0;background:radial-gradient(ellipse at 50% 50%,transparent 25%,#02060bb0 100%);}
+.match-intro>*{position:relative;z-index:1}
+.match-intro .intro-kicker,.match-intro .intro-footer{color:color-mix(in srgb,var(--intro-element-color) 65%,#f4e8d0)}
+.match-intro h2{text-shadow:0 0 24px color-mix(in srgb,var(--intro-element-color) 55%,transparent)}
+.intro-sequence-card{position:relative;isolation:isolate;overflow:hidden;border-color:color-mix(in srgb,var(--player-color) 68%,#ffffff);background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--player-color) 23%,#263344),#101925 72%);box-shadow:0 18px 60px #0009,0 0 32px color-mix(in srgb,var(--player-color) 20%,transparent),inset 0 1px #ffffff20;}
+.intro-sequence-card:before{content:"";position:absolute;inset:-45%;z-index:-1;pointer-events:none;background:conic-gradient(from 0deg,transparent 0 28%,color-mix(in srgb,var(--player-color) 18%,transparent) 38%,transparent 52% 100%);animation:introCardAura 7s linear infinite;}
+.intro-element-aura{position:absolute;z-index:-1;left:50%;top:42%;width:190px;height:190px;transform:translate(-50%,-50%);pointer-events:none;}
+.intro-element-aura b{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:78px;filter:drop-shadow(0 0 18px var(--player-color));opacity:.22;}
+.intro-element-aura i{position:absolute;inset:12%;border:1px solid color-mix(in srgb,var(--player-color) 65%,transparent);border-radius:50%;animation:introAuraPulse 2.2s ease-out infinite;}
+.intro-element-aura i:nth-child(2){animation-delay:.7s}.intro-element-aura i:nth-child(3){animation-delay:1.4s}
+.intro-element-label{position:absolute;right:13px;top:12px;padding:5px 8px;border:1px solid color-mix(in srgb,var(--player-color) 65%,transparent);border-radius:99px;background:#07101acc;color:var(--player-color);font:800 9px 'DM Mono';letter-spacing:1.5px;box-shadow:0 0 14px color-mix(in srgb,var(--player-color) 22%,transparent);}
+.intro-sequence-card .intro-avatar{position:relative;z-index:1;border-color:var(--player-color);box-shadow:0 0 0 5px color-mix(in srgb,var(--player-color) 13%,transparent),0 0 28px color-mix(in srgb,var(--player-color) 48%,transparent);}
+.intro-profile-copy b,.intro-player-stats b{ text-shadow:0 0 20px color-mix(in srgb,var(--player-color) 58%,transparent);}
+.match-intro[data-element="water"]{--intro-element-color:#55baff;background:radial-gradient(ellipse at 50% 65%,#124c70 0%,#071522 70%)}
+.match-intro[data-element="earth"]{--intro-element-color:#a8c46a;background:radial-gradient(ellipse at 50% 75%,#354426 0%,#10170e 70%)}
+.match-intro[data-element="air"]{--intro-element-color:#d8eaff;background:radial-gradient(ellipse at 50% 30%,#344a65 0%,#0b111c 70%)}
+.intro-sequence-card.element-fire .intro-element-aura i{border-radius:45% 55% 60% 40%;border-width:2px;box-shadow:0 0 16px #ff713866;animation:introFireLick 1.3s ease-in-out infinite alternate;}
+.intro-sequence-card.element-water .intro-element-aura i{border-radius:42% 58% 55% 45%;border-width:2px 1px 3px;box-shadow:0 0 18px #55baff66;animation:introWaterRipple 2.4s ease-out infinite;}
+.intro-sequence-card.element-earth .intro-element-aura i{border-radius:8px 26px 8px 26px;transform:rotate(45deg);box-shadow:0 0 18px #a8c46a66;animation:introEarthPulse 2.1s ease-in-out infinite;}
+.intro-sequence-card.element-air .intro-element-aura i{border-style:dashed;box-shadow:0 0 18px #d8eaff66;animation:introAirSpin 5s linear infinite;}
+@keyframes introElementOrbit{to{transform:rotate(360deg)}}
+@keyframes introCardAura{to{transform:rotate(360deg)}}
+@keyframes introAuraPulse{0%{transform:scale(.55);opacity:0}35%{opacity:.55}100%{transform:scale(1.25);opacity:0}}
+@keyframes introFireLick{from{transform:scale(.82) rotate(-12deg)}to{transform:scale(1.12) rotate(12deg)}}
+@keyframes introWaterRipple{0%{transform:scale(.65);opacity:0}30%{opacity:.65}100%{transform:scale(1.35);opacity:0}}
+@keyframes introEarthPulse{0%,100%{transform:rotate(45deg) scale(.8)}50%{transform:rotate(135deg) scale(1.12)}}
+@keyframes introAirSpin{to{transform:rotate(360deg) scale(1.12)}}
+@media(prefers-reduced-motion:reduce){.streak-element-art i,.streak-element-art b,.intro-element-aura i,.intro-sequence-card:before,.match-intro:before{animation:none!important}}
