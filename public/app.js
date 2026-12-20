@@ -639,8 +639,24 @@ function showCardImpact(card) {
   clearTimeout(el._timer); el._timer = setTimeout(() => el.classList.remove('show'), 1250);
 }
 function showStreak(text, count = 2) {
-  const el = $('streakFlash'); el.textContent = text; el.className = `streak-flash streak-level-${Math.min(count,9)}`; void el.offsetWidth; el.classList.add('show');
-  clearTimeout(streakTimer); streakTimer = setTimeout(() => el.classList.remove('show'), 2400);
+  const level = Math.max(2, Math.min(Number(count) || 2, 10));
+  const el = $('streakFlash');
+  const table = $('feltTable');
+  el.textContent = text;
+  el.className = `streak-flash streak-level-${level}`;
+  if (table) {
+    table.classList.remove('streak-table-active');
+    table.dataset.streakLevel = String(level);
+    void table.offsetWidth;
+    table.classList.add('streak-table-active');
+  }
+  void el.offsetWidth;
+  el.classList.add('show');
+  clearTimeout(streakTimer);
+  streakTimer = setTimeout(() => {
+    el.classList.remove('show');
+    if (table) table.classList.remove('streak-table-active');
+  }, 2600);
 }
 function showTableFog(card) {
   const fog = $('tableFog'); if (!fog || !card) return;

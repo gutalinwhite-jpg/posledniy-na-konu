@@ -1550,3 +1550,45 @@ button:disabled{filter:saturate(.55)!important;box-shadow:inset 0 1px #ffffff10!
 #playBtn,.action-row #playBtn{background:linear-gradient(155deg,#344d70,#223754 48%,#17283f)!important;color:#f1f6ff!important;border:1px solid #83c9e8!important;box-shadow:inset 0 1px 0 #ffffff35,0 0 0 1px #5b9cc455,0 0 17px #68bce844,0 7px 20px #0008!important}
 .mode-launch-btn.duel-launch{background:linear-gradient(145deg,#30294d,#1b2942)!important;border-color:#b99af0aa!important;box-shadow:inset 0 1px #ffffff22,0 0 17px #a88be833!important}
 .mode-launch-btn.kubrik-launch{background:linear-gradient(145deg,#1d3b4b,#192b43)!important;border-color:#78c9e8aa!important;box-shadow:inset 0 1px #ffffff22,0 0 17px #68bce833!important}
+
+/* Streak callouts sit above the played cards; the table reacts in sync. */
+.felt-table .streak-flash{
+  z-index:30!important;
+  top:9%!important;
+  left:50%!important;
+  width:max-content;
+  max-width:92%;
+  transform:translate(-50%,-10%) scale(.72);
+  text-align:center;
+  pointer-events:none;
+  filter:drop-shadow(0 3px 8px #030711cc);
+}
+.felt-table .streak-flash.show{animation:streakOverCards 2.45s cubic-bezier(.15,.82,.22,1) both!important}
+@keyframes streakOverCards{
+  0%{opacity:0;transform:translate(-50%,8%) scale(.62);filter:blur(7px) brightness(1.7)}
+  13%{opacity:1;transform:translate(-50%,-5%) scale(1.12);filter:blur(0) brightness(1.55)}
+  25%{transform:translate(-50%,0) scale(1)}
+  72%{opacity:1;transform:translate(-50%,-2%) scale(1)}
+  100%{opacity:0;transform:translate(-50%,-24%) scale(1.08);filter:blur(2px) brightness(1.6)}
+}
+.felt-table.streak-table-active:before{animation:streakTablePulse 1.15s ease-in-out 2;}
+.felt-table.streak-table-active:after{animation:streakTableShimmer 1.15s ease-in-out 2;}
+.felt-table.streak-table-active .table-glow{animation:streakGlowPulse 1.15s ease-in-out 2;}
+@keyframes streakTablePulse{
+  0%,100%{filter:brightness(1);opacity:.65}
+  35%{filter:brightness(1.75);opacity:1;box-shadow:inset 0 0 45px #ffc66a66,0 0 32px #ffc66a44}
+}
+@keyframes streakTableShimmer{0%,100%{opacity:.22}40%{opacity:.78}}
+@keyframes streakGlowPulse{0%,100%{opacity:.55}40%{opacity:1;filter:brightness(2.1)}}
+/* Escalating impact from x2 through the x10 climax. */
+.streak-flash.streak-level-2{filter:drop-shadow(0 0 10px #ffc76a88)}
+.streak-flash.streak-level-3{filter:drop-shadow(0 0 13px #ffad4caa)}
+.streak-flash.streak-level-4{filter:drop-shadow(0 0 17px #ff874dcc)}
+.streak-flash.streak-level-5{filter:drop-shadow(0 0 21px #ff744ddd)}
+.streak-flash.streak-level-6{filter:drop-shadow(0 0 25px #ff5b50ee)}
+.streak-flash.streak-level-7{filter:drop-shadow(0 0 29px #ff4d69ee)}
+.streak-flash.streak-level-8{filter:drop-shadow(0 0 34px #d85cff)}
+.streak-flash.streak-level-9{filter:drop-shadow(0 0 40px #9b70ff)}
+.streak-flash.streak-level-10{color:#fff4d6;text-shadow:0 0 7px #fff,0 0 18px #ffe7a1,0 0 38px #ffb84d,0 0 68px #ff6b36,0 0 100px #a95cff;filter:drop-shadow(0 0 18px #fff0b8) drop-shadow(0 0 38px #a95cff);animation:streakOverCards 2.8s cubic-bezier(.12,.9,.18,1) both!important}
+.felt-table.streak-table-active[data-streak-level="10"]:before{animation:streakTablePulse .72s ease-in-out 3}
+@media(prefers-reduced-motion:reduce){.felt-table.streak-table-active:before,.felt-table.streak-table-active:after,.felt-table.streak-table-active .table-glow{animation:none!important}.felt-table .streak-flash.show{animation:none!important;opacity:1;transform:translate(-50%,0)}}
