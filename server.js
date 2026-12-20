@@ -389,12 +389,14 @@ function resolvePlacedPlay(room, player, cards, previousStreak) {
   }
   let drawCount = 0;
   for (const c of cards) { if (c.rank === '6') drawCount += 2; if (c.rank === '7') drawCount += 1; if (c.rank === '8') drawCount += 1; if (c.rank === 'K' && c.suit === 'spades') drawCount += 5; }
-  const hasSingleSkip = cards.some(c => c.rank === '6' || c.rank === '8' || (c.rank === 'K' && c.suit === 'spades'));
-  const oldAces = room.acesPlayed || 0;
+  // Эффекты добора накапливаются от ВСЕХ карт группы, но эффект конца хода
+  // определяется исключительно верхней (последней выложенной) картой.
+  const hasSingleSkip = last.rank === '6' || last.rank === '8' || (last.rank === 'K' && last.suit === 'spades');
   const newAces = cards.filter(c => c.rank === 'A').length;
-  room.acesPlayed = oldAces + newAces;
-  const aceSkips = Math.max(0, room.acesPlayed - 1) - Math.max(0, oldAces - 1);
-  const aceSkipActive = newAces > 0 || aceSkips > 0;
+  room.acesPlayed = (room.acesPlayed || 0) + newAces;
+  // Туз на верхней позиции всегда активирует пропуск круга, в том числе
+  // первый туз после начала раунда или переворота колоды.
+  const aceSkipActive = last.rank === 'A';
   const skipCount = (hasSingleSkip ? 1 : 0) + (aceSkipActive ? Math.max(0, aliveCount(room) - 1) : 0);
   const targetIdx = nextAliveIndex(room, room.currentIndex, 1), target = room.players[targetIdx];
   for (let i = 0; i < drawCount; i++) if (!drawOne(room, target)) break;
@@ -444,11 +446,13 @@ function resolveForcedNineClose(room, player, playedCards, previousStreak) {
     if (c.rank === '7' || c.rank === '8') drawCount += 1;
     if (c.rank === 'K' && c.suit === 'spades') drawCount += 5;
   }
-  const hasSingleSkip = allCards.some(c => c.rank === '6' || c.rank === '8' || (c.rank === 'K' && c.suit === 'spades'));
-  const oldAces = room.acesPlayed || 0;
+  // Автоматически выложенные карты тоже накапливают эффекты добора,
+  // однако пропуск хода даёт только самая верхняя карта всей цепочки.
+  const endCard = allCards[allCards.length - 1];
+  const hasSingleSkip = endCard.rank === '6' || endCard.rank === '8' || (endCard.rank === 'K' && endCard.suit === 'spades');
   const newAces = allCards.filter(c => c.rank === 'A').length;
-  room.acesPlayed = oldAces + newAces;
-  const aceSkipActive = newAces > 0 || (Math.max(0, room.acesPlayed - 1) > Math.max(0, oldAces - 1));
+  room.acesPlayed = (room.acesPlayed || 0) + newAces;
+  const aceSkipActive = endCard.rank === 'A';
   const target = room.players[nextAliveIndex(room, room.currentIndex, 1)];
   for (let i = 0; i < drawCount; i++) if (!drawOne(room, target)) break;
   if (drawCount) log(room, `${nameFor(target)} получает ${drawCount} карт из-за дебафов автоматических карт.`);
