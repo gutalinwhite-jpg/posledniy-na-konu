@@ -637,7 +637,9 @@ function showStreak(text, count = 2) {
 }
 function showTableFog(card) {
   const fog = $('tableFog'); if (!fog || !card) return;
-  fog.className = `table-fog fog-grade-${cardGrade(card)}`; void fog.offsetWidth; fog.classList.add('active');
+  fog.className = `table-fog fog-grade-${cardGrade(card)}`;
+  const gradeColor = ({ gold: '#ffe36b', purple: '#bd8cff', blue: '#69aaff', green: '#78f0a2', gray: '#d8eaff' })[cardGrade(card)];
+  fog.style.setProperty('--table-led-color', gradeColor); void fog.offsetWidth; fog.classList.add('active');
   clearTimeout(fog._timer); fog._timer = setTimeout(() => { fog.className = 'table-fog'; }, 1450);
 }
 function lightTableForCard(playerId, card) {
@@ -648,7 +650,7 @@ function lightTableForCard(playerId, card) {
     table.style.setProperty('--table-player-color', player.color);
     table.classList.add('player-color-lit');
   }
-  const ledColor = ({ gold: '#ffd45b', purple: '#ad82ff', blue: '#4ca8ff', green: '#57dc91', gray: '#bec7c2' })[cardGrade(card)];
+  const ledColor = ({ gold: '#ffe36b', purple: '#bd8cff', blue: '#69aaff', green: '#78f0a2', gray: '#d8eaff' })[cardGrade(card)];
   table.style.setProperty('--table-led-color', ledColor);
   table.classList.remove('card-led-flash');
   void table.offsetWidth;

@@ -1389,3 +1389,63 @@ input:focus,textarea:focus,.join-panel input:focus{border-color:var(--neon-cyan)
  .turn-banner{max-width:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis}
 }
 @media(prefers-reduced-motion:reduce){.hand-cards .playing-card.playable-card{animation:none!important}}
+
+/* v12 — MMO arcane-orb arena: player affinity + card-grade lightning */
+:root{
+  --arcane-ink:#081321;--arcane-deep:#101b31;--arcane-gold:#e7c77d;
+  --neon-red:#ff526f;--neon-orange:#ff9b48;--neon-yellow:#ffe36b;
+  --neon-green:#78f0a2;--neon-cyan:#65e8e2;--neon-blue:#69aaff;--neon-violet:#bd8cff;
+}
+body.in-game{background:radial-gradient(ellipse at 50% 35%,#263d5a 0,#111a2b 48%,#070d18 100%);}
+body.in-game .hand-area{background:linear-gradient(155deg,#1c2b45ee,#0c1729f5);border:1px solid #9dbbe755;box-shadow:0 12px 35px #02081799,inset 0 1px #ffffff18;backdrop-filter:blur(16px)}
+body.in-game .table-seat,body.in-game .players-panel,body.in-game .log-panel{background:linear-gradient(145deg,#1c2d49f2,#0d1729f2);border-color:#8eb9e766}
+body.in-game .felt-table{
+  isolation:isolate;overflow:hidden;border:2px solid #b7eaff99;border-radius:48% / 39%;
+  background:
+    radial-gradient(ellipse at 50% 48%,#b5eaff17 0%,#6aa8d51a 31%,transparent 67%),
+    radial-gradient(ellipse at 50% 50%,#132b49a8 0%,#10213b9c 48%,#091528d9 78%),
+    linear-gradient(145deg,#b9eaff20,#182d4b52 45%,#0b1930a8);
+  box-shadow:inset 0 0 0 1px #e0f7ff66,inset 0 0 0 7px #8dd7ff1c,inset 0 0 48px #6cc9ff2b,
+    0 0 0 5px #7bbcff20,0 20px 55px #020817bb,0 0 38px var(--table-player-color,#69aaff)33;
+  backdrop-filter:blur(5px);
+}
+body.in-game .felt-table:before{
+  content:"";position:absolute;inset:2.5%;z-index:0;border:1px solid #c5efff66;border-radius:48% / 39%;
+  background:radial-gradient(ellipse at 50% 50%,#c9f3ff0b 0%,transparent 68%);
+  box-shadow:inset 0 0 28px #9de5ff1c,0 0 22px #75cfff25;pointer-events:none;
+}
+body.in-game .felt-table:after{
+  content:"";position:absolute;z-index:1;inset:-12%;border-radius:50%;pointer-events:none;opacity:.34;
+  background:conic-gradient(from 0deg,transparent 0 8%,#8fe9ff24 10%,transparent 13% 27%,#b99aff22 30%,transparent 34% 55%,#7ce9ff24 58%,transparent 62% 78%,#ffe28b20 82%,transparent 86%);
+  filter:blur(15px);animation:orbRuneDrift 24s linear infinite;
+}
+@keyframes orbRuneDrift{to{transform:rotate(360deg)}}
+body.in-game .table-glow{z-index:1;width:58%;height:2px;background:linear-gradient(90deg,transparent,var(--table-player-color,#69aaff),#e7faff,var(--table-player-color,#69aaff),transparent);box-shadow:0 0 28px 9px color-mix(in srgb,var(--table-player-color,#69aaff) 38%,transparent);opacity:.62}
+body.in-game .table-seat,body.in-game .discard-stack,body.in-game .deck-pile,body.in-game .suit-indicator,body.in-game .table-center-text,body.in-game .turn-banner,body.in-game .last-move-panel,body.in-game .table-fog,body.in-game .impact-flash,body.in-game .streak-flash{z-index:4}
+/* Selected player affinity is used consistently on shield, avatar and arena rim. */
+.shield-avatar-wrap{--shield-color:var(--player-color,#87ffd0)}
+.shield-ring{border-color:color-mix(in srgb,var(--shield-color) 78%,white)!important;box-shadow:0 0 8px var(--shield-color),0 0 20px color-mix(in srgb,var(--shield-color) 68%,transparent),inset 0 0 13px color-mix(in srgb,var(--shield-color) 30%,transparent)!important}
+.shield-hp-label,.seat-shield-hp{border-color:color-mix(in srgb,var(--shield-color) 75%,white)!important;box-shadow:0 0 10px color-mix(in srgb,var(--shield-color) 55%,transparent)!important}
+.player-row.current,.table-seat.seat-active{border-color:var(--player-color)!important;box-shadow:0 0 0 1px color-mix(in srgb,var(--player-color) 55%,transparent),0 0 24px color-mix(in srgb,var(--player-color) 35%,transparent)!important}
+.felt-table.player-color-lit{box-shadow:inset 0 0 0 1px #e0f7ff66,inset 0 0 0 7px #8dd7ff1c,inset 0 0 54px color-mix(in srgb,var(--table-player-color,#69aaff) 22%,transparent),0 20px 55px #020817bb,0 0 46px color-mix(in srgb,var(--table-player-color,#69aaff) 40%,transparent)}
+/* Card grade controls the magical discharge colour, not the global UI palette. */
+.felt-table{--table-led-color:var(--neon-cyan)}
+.felt-table.card-led-flash:after{opacity:.95;filter:blur(5px);animation:orbDischarge .82s ease-out both}
+@keyframes orbDischarge{0%{transform:scale(.82) rotate(0);opacity:0}18%{opacity:1}55%{transform:scale(1.12) rotate(9deg);opacity:.88}100%{transform:scale(1.25) rotate(16deg);opacity:0}}
+.table-fog{z-index:3!important;inset:5%!important;filter:blur(11px)!important;mix-blend-mode:screen}
+.table-fog.fog-grade-gold{background:radial-gradient(ellipse,#ffe36bcc 0%,#ff9b4866 24%,transparent 72%)}
+.table-fog.fog-grade-purple{background:radial-gradient(ellipse,#bd8cffcc 0%,#69aaff66 32%,transparent 72%)}
+.table-fog.fog-grade-blue{background:radial-gradient(ellipse,#69aaffcc 0%,#65e8e266 34%,transparent 72%)}
+.table-fog.fog-grade-green{background:radial-gradient(ellipse,#78f0a2cc 0%,#65e8e266 34%,transparent 72%)}
+.table-fog.fog-grade-gray{background:radial-gradient(ellipse,#d8eaffaa 0%,#8eb9e255 34%,transparent 72%)}
+/* Fine branching arc strokes sweep across the orb when a card lands. */
+.table-fog:before,.table-fog:after{content:"";position:absolute;inset:8% 12%;border-radius:50%;opacity:0;pointer-events:none}
+.table-fog.active:before{opacity:.95;background:repeating-conic-gradient(from 12deg at 50% 50%,transparent 0deg 13deg,var(--table-led-color,#65e8e2) 13.2deg 13.55deg,transparent 13.9deg 29deg);mask-image:radial-gradient(ellipse,transparent 0 20%,#000 38%,transparent 73%);filter:drop-shadow(0 0 5px var(--table-led-color,#65e8e2));animation:arcaneLightning .72s ease-out both}
+.table-fog.active:after{opacity:.8;background:radial-gradient(ellipse at 50% 50%,transparent 38%,var(--table-led-color,#65e8e2) 39%,transparent 40%,transparent 48%,#ffffffaa 49%,transparent 50%);filter:blur(2px);animation:arcaneRing .9s ease-out both}
+@keyframes arcaneLightning{0%{transform:scale(.55) rotate(-18deg);opacity:0}18%{opacity:1}52%{transform:scale(1.04) rotate(8deg);opacity:.9}100%{transform:scale(1.3) rotate(24deg);opacity:0}}
+@keyframes arcaneRing{0%{transform:scale(.45);opacity:0}25%{opacity:.9}100%{transform:scale(1.35);opacity:0}}
+.felt-table.card-led-flash{--orb-flash:var(--table-led-color,#65e8e2)}
+.felt-table.card-led-flash .table-glow{background:linear-gradient(90deg,transparent,var(--orb-flash),#fff,var(--orb-flash),transparent);box-shadow:0 0 36px 13px color-mix(in srgb,var(--orb-flash) 55%,transparent)}
+.hand-cards .playing-card.playable-card{animation:neonPlayable 2.4s ease-in-out infinite}
+@media(max-width:700px){body.in-game .felt-table{border-radius:46% / 35%;min-height:315px}}
+@media(prefers-reduced-motion:reduce){body.in-game .felt-table:after,.table-fog.active:before,.table-fog.active:after{animation:none!important}}
