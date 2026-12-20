@@ -471,6 +471,19 @@ function resolveForcedNineClose(room, player, playedCards, previousStreak) {
 }
 
 function applyPlay(room, player, ids, declaredSuit) {
+  // Бот обязан завершать ход валетом с уже выбранной мастью: окно выбора
+  // масти предназначено только для человека и не должно блокировать стол.
+  if (player?.isBot && Array.isArray(ids) && ids.length) {
+    const selected = ids.map(id => player.hand.find(c => String(c.id) === String(id))).filter(Boolean);
+    const lastSelected = selected[selected.length - 1];
+    const allJacksFinish = selected.length === player.hand.length && selected.every(c => c.rank === 'J');
+    if (lastSelected?.rank === 'J' && !allJacksFinish && !SUITS.includes(declaredSuit)) {
+      const remaining = player.hand.filter(c => !ids.some(id => String(id) === String(c.id)));
+      declaredSuit = SUITS.slice().sort((a, b) =>
+        remaining.filter(c => c.suit === b).length - remaining.filter(c => c.suit === a).length
+      )[0] || room.activeSuit || 'hearts';
+    }
+  }
   const result = validateSequence(room, player, ids, declaredSuit); if (result.error) return result;
   if (room.pendingJackChoice) return { error: 'Сначала выберите масть для предыдущего валета.' };
   const previousStreak = room.streak?.playerId === player.id ? room.streak.count : 0;
@@ -609,6 +622,23 @@ function chooseBotCard(room, player, top) {
 function botTurn(room) {
   if (room.phase !== 'playing') return;
   const p = room.players[room.currentIndex]; if (!p || !p.isBot) return;
+  // Восстановление от старого/частично сохранённого состояния: бот не должен
+  // оставлять стол в ожидании выбора масти со стороны другого игрока.
+  if (room.pendingJackChoice?.playerId === p.id) {
+    const pending = room.pendingJackChoice;
+    const remaining = p.hand;
+    const suit = SUITS.slice().sort((a, b) =>
+      remaining.filter(c => c.suit === b).length - remaining.filter(c => c.suit === a).length
+    )[0] || room.activeSuit || 'hearts';
+    room.pendingJackChoice = null;
+    room.activeSuit = suit;
+    log(room, `${nameFor(p)} выбрал(а) масть ${SUIT_NAME[suit]}.`);
+    resolvePlacedPlay(room, p, pending.cards, pending.previousStreak);
+    broadcast(room);
+    room.lastPlayedCards = null; room.lastPlayedBy = null;
+    scheduleBot(room);
+    return;
+  }
   let top = topCard(room);
   let chosen = room.initialOpeningPending && room.openingPlayerId === p.id ? (room.openingCardId ? p.hand.find(c => String(c.id) === String(room.openingCardId)) : chooseBotCard(room, p, top)) : (room.freeOpeningTurn && room.players[room.currentIndex]?.id === p.id ? chooseBotCard(room, p, top) : chooseBotCard(room, p, top));
   if (room.pendingSevenFinisherId) {
