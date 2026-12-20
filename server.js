@@ -127,7 +127,7 @@ io.use((socket, next) => {
 
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function makeDeck() { const cards = []; for (const suit of SUITS) for (const rank of RANKS) cards.push({ id: id(), suit, rank }); return shuffle(cards); }
-function scoreCard(c) { return ({ '10': 10, J: 5, Q: 10, K: 10, A: 11 })[c.rank] || 0; }
+function scoreCard(c) { return ({ '10': 10, J: 5, Q: 10, K: 10, A: 15 })[c.rank] || 0; }
 function nameFor(p) { return p.name || 'Игрок'; }
 function publicCard(c) { return { id: c.id, suit: c.suit, rank: c.rank }; }
 function roomOf(socket) { return socket.data.roomCode && rooms.get(socket.data.roomCode); }
@@ -235,6 +235,11 @@ function validateSequence(room, player, ids, declaredSuit) {
     }
     virtualTop = c; if (c.rank !== 'J') activeSuit = c.suit;
   }
+  // Если игрок выложил всю руку, но цепочка девяток осталась незакрытой,
+  // сервер автоматически доберёт карты из колоды и проведёт их через цепочку.
+  if (pendingNines > 0 && cards.length === player.hand.length) {
+    return { cards, declaredSuit: null, jacks: 0, forcedNineClose: true };
+  }
   if (pendingNines > 0) return { error: 'Проведите карту через девятку (любой масти).' };
   // Вальты внутри цепочки девяток — обычные карты. Эффект заказа масти
   // срабатывает только тогда, когда последней картой всего хода является валет.
@@ -291,7 +296,7 @@ function recordMatch(room) {
 }
 function finishRound(room, winner, finalJacks) {
   clearTimeout(room.roundTimer);
-  const multiplier = finalJacks > 0 ? Math.pow(2, Math.min(4, finalJacks)) : 1;
+  const multiplier = finalJacks > 0 ? 2 * Math.min(4, finalJacks) : 1;
   const eliminatedNow = [];
   const penalties = new Map(), shieldEvents = new Map();
   room.players.forEach(p => {
@@ -409,6 +414,47 @@ function resolvePlacedPlay(room, player, cards, previousStreak) {
   return { ok: true };
 }
 
+function resolveForcedNineClose(room, player, playedCards, previousStreak) {
+  const autoCards = [];
+  // Каждая взятая карта сразу выкладывается на стол. Девятки продолжают цепочку.
+  while (true) {
+    const card = drawOne(room, player);
+    if (!card) break;
+    autoCards.push(card);
+    room.discard.push(card);
+    if (card.rank !== '9') break;
+  }
+  if (!autoCards.length || autoCards[autoCards.length - 1].rank === '9') {
+    log(room, 'Колода закончилась до закрытия девятки.');
+  }
+  const allCards = [...playedCards, ...autoCards];
+  room.lastPlayedCards = allCards.map(publicCard);
+  room.lastPlayedBy = player.id;
+  log(room, `${nameFor(player)} автоматически проводит карты через девятку: ${autoCards.map(c => `${c.rank}${SUIT_SYMBOL[c.suit]}`).join(' ') || 'карт в колоде больше нет'}.`);
+
+  // Дебафы всех автоматически выложенных карт (и карт хода) применяются
+  // до подсчёта итогов раунда.
+  let drawCount = 0;
+  for (const c of allCards) {
+    if (c.rank === '6') drawCount += 2;
+    if (c.rank === '7' || c.rank === '8') drawCount += 1;
+    if (c.rank === 'K' && c.suit === 'spades') drawCount += 5;
+  }
+  const hasSingleSkip = allCards.some(c => c.rank === '6' || c.rank === '8' || (c.rank === 'K' && c.suit === 'spades'));
+  const oldAces = room.acesPlayed || 0;
+  const newAces = allCards.filter(c => c.rank === 'A').length;
+  room.acesPlayed = oldAces + newAces;
+  const aceSkipActive = newAces > 0 || (Math.max(0, room.acesPlayed - 1) > Math.max(0, oldAces - 1));
+  const target = room.players[nextAliveIndex(room, room.currentIndex, 1)];
+  for (let i = 0; i < drawCount; i++) if (!drawOne(room, target)) break;
+  if (drawCount) log(room, `${nameFor(target)} получает ${drawCount} карт из-за дебафов автоматических карт.`);
+  if (hasSingleSkip || aceSkipActive) log(room, 'Эффекты пропуска хода от автоматически выложенных карт сработали.');
+
+  const finalJacks = allCards.filter(c => c.rank === 'J').length;
+  finishRound(room, player, finalJacks);
+  return { ok: true };
+}
+
 function applyPlay(room, player, ids, declaredSuit) {
   const result = validateSequence(room, player, ids, declaredSuit); if (result.error) return result;
   if (room.pendingJackChoice) return { error: 'Сначала выберите масть для предыдущего валета.' };
@@ -419,6 +465,7 @@ function applyPlay(room, player, ids, declaredSuit) {
   room.lastPlayedBy = player.id;
   const last = cards[cards.length - 1]; room.activeSuit = result.declaredSuit || last.suit;
   log(room, `${nameFor(player)} сыграл(а): ${cards.map(c => `${c.rank}${SUIT_SYMBOL[c.suit]}`).join(' ')}`);
+  if (result.forcedNineClose) return resolveForcedNineClose(room, player, cards, previousStreak);
   if (result.jacks > 0 && !result.declaredSuit && player.hand.length) { room.pendingJackChoice = { playerId: player.id, cards, previousStreak }; return { ok: true, needsSuitChoice: true }; }
   return resolvePlacedPlay(room, player, cards, previousStreak);
 }
