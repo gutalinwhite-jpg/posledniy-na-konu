@@ -1,8 +1,8 @@
 {
   "name": "posledniy-na-konu",
-  "version": "3.3.0",
+  "version": "3.5.0",
   "private": true,
-  "description": "Bridge Icon — рейтинг стихий и индивидуальные стихии",
+  "description": "Bridge Icon — premium elemental table, card and interface motion",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
