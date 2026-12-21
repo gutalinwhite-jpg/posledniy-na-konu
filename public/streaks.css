@@ -1,0 +1,17 @@
+/* Elemental streaks: a single, non-interactive table pulse. */
+.felt-table { isolation:isolate; }
+.streak-flash.show { pointer-events:none; }
+.streak-flash .streak-multiplier { position:relative; z-index:2; }
+.element-streak { position:absolute; inset:0; pointer-events:none; z-index:1; overflow:hidden; border-radius:inherit; --ec:#a8c46a; }
+.element-streak .halo { position:absolute; left:50%; top:50%; width:58%; aspect-ratio:1; border-radius:50%; transform:translate(-50%,-50%); background:radial-gradient(ellipse,transparent 28%,var(--ec) 49%,transparent 65%); opacity:0; animation:element-wave 2.5s cubic-bezier(.16,.65,.25,1) both; }
+.element-streak .rune { position:absolute; left:50%; top:48%; transform:translate(-50%,-50%); font-size:clamp(38px,7vw,100px); color:var(--ec); text-shadow:0 0 18px var(--ec),0 0 40px var(--ec); opacity:0; animation:element-rune 2.5s ease both; }
+.element-streak .mote { position:absolute; left:50%; top:50%; width:5px; height:5px; border-radius:50%; background:var(--ec); box-shadow:0 0 9px var(--ec); opacity:0; animation:element-mote 2.2s ease-out both; animation-delay:var(--delay); }
+.element-streak[data-element=earth] .mote { border-radius:1px; width:7px; height:7px; }
+.element-streak[data-element=fire] .mote { width:3px; height:10px; }
+.element-streak[data-element=water] .halo { border:2px solid var(--ec); background:radial-gradient(ellipse,transparent 45%,var(--ec) 50%,transparent 62%); }
+.element-streak[data-element=air] .halo { background:conic-gradient(transparent,var(--ec),transparent 30%,transparent 65%,var(--ec),transparent); animation-name:element-wind; }
+@keyframes element-wave { 0%{opacity:0;transform:translate(-50%,-50%) scale(.25)} 22%{opacity:.42} 100%{opacity:0;transform:translate(-50%,-50%) scale(1.7)} }
+@keyframes element-wind { 0%{opacity:0;transform:translate(-50%,-50%) rotate(-40deg) scale(.3)} 25%{opacity:.35} 100%{opacity:0;transform:translate(-50%,-50%) rotate(100deg) scale(1.6)} }
+@keyframes element-rune { 0%{opacity:0;transform:translate(-50%,-35%) scale(.65)} 20%,55%{opacity:.8;transform:translate(-50%,-50%) scale(1)} 100%{opacity:0;transform:translate(-50%,-65%) scale(1.12)} }
+@keyframes element-mote { 0%{opacity:0;transform:translate(0,0) scale(.3)} 25%{opacity:.85} 100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.1)} }
+@media (prefers-reduced-motion:reduce) { .element-streak .halo,.element-streak .mote {display:none} .element-streak .rune {animation:none;opacity:.65} }
