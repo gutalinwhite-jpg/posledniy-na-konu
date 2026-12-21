@@ -46,13 +46,16 @@ const ELEMENTS = {
 };
 function normalizeElement(value) { return ELEMENTS[value] ? value : 'fire'; }
 function elementTotals() {
-  const totals = Object.fromEntries(Object.keys(ELEMENTS).map(key => [key, 0]));
+  const totals = Object.fromEntries(Object.keys(ELEMENTS).map(key => [key, { rating: 0, population: 0 }]));
   for (const profile of profiles.values()) {
+    if (!profile.factionChosen) continue;
     const element = normalizeElement(profile.element);
-    const rating = Number(profile.duelRating ?? profile.rating ?? 0) + Number(profile.groupRating || 0);
-    totals[element] += Number.isFinite(rating) ? rating : 0;
+    // Вклад стихии формируется только из рейтинговых дуэлей 1×1.
+    const rating = Number(profile.duelRating ?? profile.rating ?? 0);
+    totals[element].rating += Number.isFinite(rating) ? rating : 0;
+    totals[element].population += 1;
   }
-  return Object.entries(ELEMENTS).map(([id, meta]) => ({ ...meta, rating: Math.round(totals[id]) }))
+  return Object.entries(ELEMENTS).map(([id, meta]) => ({ ...meta, rating: Math.round(totals[id].rating), population: totals[id].population }))
     .sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name, 'ru'));
 }
 const ACHIEVEMENTS = [
@@ -85,14 +88,14 @@ function awardAchievement(profile, achievementId, room) {
 function evaluateAchievements(profile, room, place, mode) {
   if (!profile) return;
   const duel = Number(profile.duelRating ?? profile.rating ?? 0);
-  if ((profile.wins || 0) >= 1) awardAchievement(profile, 'first_ranked_win', room);
-  if ((profile.consecutiveWins || 0) >= 3) awardAchievement(profile, 'win_streak_3', room);
+  if (mode === 'duel' && (profile.duelWins || 0) >= 1) awardAchievement(profile, 'first_ranked_win', room);
+  if (mode === 'duel' && (profile.consecutiveWins || 0) >= 3) awardAchievement(profile, 'win_streak_3', room);
   if (place === 2) awardAchievement(profile, 'second_place', room);
   if (place === 3) awardAchievement(profile, 'third_place', room);
   if (place === 4) awardAchievement(profile, 'fourth_place', room);
   if (duel >= 100) awardAchievement(profile, 'duel_100', room);
   if (duel >= 300) awardAchievement(profile, 'duel_300', room);
-  if ((profile.gamesPlayed || 0) >= 10) awardAchievement(profile, 'ten_matches', room);
+  if ((profile.duelGames || 0) >= 10) awardAchievement(profile, 'ten_matches', room);
   if ((profile.maxStreak || 0) >= 4) awardAchievement(profile, 'streak_4', room);
   if ((profile.groupWins || 0) >= 5) awardAchievement(profile, 'group_five_wins', room);
 }
@@ -122,8 +125,8 @@ function getProfile(identityKey, user = {}, fallbackName = 'Игрок') {
   return p;
 }
 function publicProfile(p) {
-  return { profileId: p.profileId, name: p.name, username: p.username, factionChosen: Boolean(p.factionChosen), element: normalizeElement(p.element), elementName: ELEMENTS[normalizeElement(p.element)].name, elementSymbol: ELEMENTS[normalizeElement(p.element)].symbol, elementColor: ELEMENTS[normalizeElement(p.element)].color, photoUrl: p.avatarUrl || p.photoUrl || '', bio: p.bio || '', rating: Number(p.rating || 0), duelRating: Number(p.duelRating ?? p.rating ?? 0), groupRating: Number(p.groupRating || 0), duelGames: Number(p.duelGames || 0), groupGames: Number(p.groupGames || 0), duelWins: Number(p.duelWins || 0), groupWins: Number(p.groupWins || 0),
-    gamesPlayed: p.gamesPlayed || 0, wins: p.wins || 0, roundWins: p.roundWins || 0, maxStreak: p.maxStreak || 0, achievements: Array.isArray(p.achievements) ? p.achievements : [], ratingColor: ratingColor(Number(p.duelRating ?? p.rating ?? 0) + Number(p.groupRating || 0)).id, ratingColorName: ratingColor(Number(p.duelRating ?? p.rating ?? 0) + Number(p.groupRating || 0)).name, ratingColorHex: ratingColor(Number(p.duelRating ?? p.rating ?? 0) + Number(p.groupRating || 0)).hex };
+  return { profileId: p.profileId, name: p.name, username: p.username, factionChosen: Boolean(p.factionChosen), element: normalizeElement(p.element), elementName: ELEMENTS[normalizeElement(p.element)].name, elementSymbol: ELEMENTS[normalizeElement(p.element)].symbol, elementColor: ELEMENTS[normalizeElement(p.element)].color, photoUrl: p.avatarUrl || p.photoUrl || '', bio: p.bio || '', rating: Number(p.duelRating ?? p.rating ?? 0), duelRating: Number(p.duelRating ?? p.rating ?? 0), groupRating: 0, duelGames: Number(p.duelGames || 0), groupGames: Number(p.groupGames || 0), duelWins: Number(p.duelWins || 0), groupWins: Number(p.groupWins || 0),
+    gamesPlayed: p.gamesPlayed || 0, wins: p.wins || 0, roundWins: p.roundWins || 0, maxStreak: p.maxStreak || 0, achievements: Array.isArray(p.achievements) ? p.achievements : [], ratingColor: ratingColor(Number(p.duelRating ?? p.rating ?? 0)).id, ratingColorName: ratingColor(Number(p.duelRating ?? p.rating ?? 0)).name, ratingColorHex: ratingColor(Number(p.duelRating ?? p.rating ?? 0)).hex };
 }
 let saveTimer = null;
 function saveData() {
@@ -146,7 +149,12 @@ function loadData() {
   try {
     if (!fs.existsSync(DATA_FILE)) return;
     const payload = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
-    for (const [key, profile] of payload.profiles || []) profiles.set(key, profile);
+    for (const [key, profile] of payload.profiles || []) {
+      // Старый общий рейтинг хранил сумму дуэлей и групповых партий.
+      if (!Number.isFinite(profile.duelRating)) profile.duelRating = Math.max(0, Number(profile.rating || 0) - Number(profile.groupRating || 0));
+      profile.rating = Number(profile.duelRating || 0);
+      profiles.set(key, profile);
+    }
     for (const item of payload.rooms || []) {
       if (item.phase === 'finished') continue;
       item.botTimer = null;
@@ -196,7 +204,7 @@ function log(room, message) { room.log.push(message); room.log = room.log.slice(
 function ensurePlayerColors(room) {
   for (const player of room.players) {
     const profile = player.profileId ? [...profiles.values()].find(x => x.profileId === player.profileId) : null;
-    const rating = room.mode === 'duel' ? Number(profile?.duelRating ?? profile?.rating ?? 0) : Number(profile?.groupRating || 0);
+    const rating = Number(profile?.duelRating ?? profile?.rating ?? 0);
     player.colorId = ratingColor(rating).id;
   }
 }
@@ -344,11 +352,11 @@ function recordMatch(room) {
     return (b.eliminationOrder || 0) - (a.eliminationOrder || 0);
   });
   const placements = new Map(ordered.map((p, i) => [p.id, i + 1]));
-  const multi = room.players.length > 2;
   const ratingChanges = new Map();
   for (const p of room.players) {
     const place = placements.get(p.id) || room.players.length;
-    const delta = place === 1 ? 10 : (place === 2 && multi ? 0 : -3);
+    // Рейтинг начисляется исключительно в формате 1×1. Групповые партии остаются обычным режимом.
+    const delta = room.mode === 'duel' ? (place === 1 ? 10 : -3) : 0;
     ratingChanges.set(p.id, delta);
     if (p.isBot || !p.profileId) continue;
     const profile = [...profiles.values()].find(x => x.profileId === p.profileId);
@@ -357,18 +365,18 @@ function recordMatch(room) {
     // Legacy profiles had one combined rating; preserve it as their 1v1 baseline.
     if (!Number.isFinite(profile.duelRating)) profile.duelRating = Number(profile.rating || 0);
     if (!Number.isFinite(profile.groupRating)) profile.groupRating = 0;
-    const ratingField = room.mode === 'duel' ? 'duelRating' : 'groupRating';
+    const ratingField = 'duelRating';
     const gamesField = room.mode === 'duel' ? 'duelGames' : 'groupGames';
     const winsField = room.mode === 'duel' ? 'duelWins' : 'groupWins';
-    profile[ratingField] = Number(profile[ratingField] ?? (room.mode === 'duel' ? profile.rating : 0)) + delta;
+    if (room.mode === 'duel') profile[ratingField] = Number(profile[ratingField] ?? profile.rating ?? 0) + delta;
     profile[gamesField] = (profile[gamesField] || 0) + 1;
-    profile.rating = Number(profile.duelRating || 0) + Number(profile.groupRating || 0);
+    profile.rating = Number(profile.duelRating || 0);
     profile.ratingChange = delta;
     if (place === 1) {
       profile.wins = (profile.wins || 0) + 1;
       profile[winsField] = (profile[winsField] || 0) + 1;
-      profile.consecutiveWins = (profile.consecutiveWins || 0) + 1;
-    } else profile.consecutiveWins = 0;
+      if (room.mode === 'duel') profile.consecutiveWins = (profile.consecutiveWins || 0) + 1;
+    } else if (room.mode === 'duel') profile.consecutiveWins = 0;
     evaluateAchievements(profile, room, place, room.mode);
     for (const other of room.players.filter(x => !x.isBot && x.profileId)) {
       const op = [...profiles.values()].find(x => x.profileId === other.profileId);
@@ -645,7 +653,7 @@ function viewFor(room, playerId) {
   const hasPlayableCard = Boolean(me && (room.initialOpeningPending && room.openingPlayerId === playerId ? (room.openingCardId ? me.hand.some(c => String(c.id) === String(room.openingCardId)) : me.hand.length > 0) : ((room.freeOpeningTurn && isMyTurn) || (currentTop && me.hand.some(c => canPlayForPlayer(me, c, currentTop, room.activeSuit))))));
   return {
     code: room.code, phase: room.phase, hostId: room.hostId, meId: playerId, mode: room.mode || 'kubrik',
-    players: room.players.map((p, index) => { const profile = p.profileId ? [...profiles.values()].find(x => x.profileId === p.profileId) : null; return { id: p.id, profileId: p.profileId || null, name: nameFor(p), username: p.username || '', photoUrl: profile ? (profile.avatarUrl || profile.photoUrl || '') : (p.photoUrl || ''), bio: profile?.bio || '', rating: profile?.rating || 0, duelRating: profile?.duelRating ?? profile?.rating ?? 0, groupRating: profile?.groupRating || 0, duelGames: profile?.duelGames || 0, groupGames: profile?.groupGames || 0, gamesPlayed: profile?.gamesPlayed || 0, wins: profile?.wins || 0, roundWins: profile?.roundWins || 0, maxStreak: profile?.maxStreak || 0, achievements: Array.isArray(profile?.achievements) ? profile.achievements : [], element: normalizeElement(profile?.element), elementSymbol: ELEMENTS[normalizeElement(profile?.element)].symbol, streakStyle: ratingColor(room.mode === 'duel' ? Number(profile?.duelRating ?? profile?.rating ?? 0) : Number(profile?.groupRating || 0)).id, ratingColorName: ratingColor(room.mode === 'duel' ? Number(profile?.duelRating ?? profile?.rating ?? 0) : Number(profile?.groupRating || 0)).name, place: room.finalResults?.find(x => x.playerId === p.id)?.place || null, ratingChange: room.finalResults?.find(x => x.playerId === p.id)?.ratingChange ?? null, colorId: p.colorId, color: playerColor(p)?.hex || null, isBot: p.isBot, points: p.points, shieldHp: Number.isFinite(p.shieldHp) ? p.shieldHp : Math.max(1, 121 - (p.points || 0)), handCount: p.hand.length, eliminated: p.eliminated, readyNextRound: Boolean(p.readyNextRound), isCurrent: room.phase === 'playing' && index === room.currentIndex, currentStreak: room.streak?.playerId === p.id && room.players[room.currentIndex]?.id === p.id ? room.streak.count : 0 }; }),
+    players: room.players.map((p, index) => { const profile = p.profileId ? [...profiles.values()].find(x => x.profileId === p.profileId) : null; return { id: p.id, profileId: p.profileId || null, name: nameFor(p), username: p.username || '', photoUrl: profile ? (profile.avatarUrl || profile.photoUrl || '') : (p.photoUrl || ''), bio: profile?.bio || '', rating: profile?.rating || 0, duelRating: profile?.duelRating ?? profile?.rating ?? 0, groupRating: profile?.groupRating || 0, duelGames: profile?.duelGames || 0, groupGames: profile?.groupGames || 0, gamesPlayed: profile?.gamesPlayed || 0, wins: profile?.wins || 0, roundWins: profile?.roundWins || 0, maxStreak: profile?.maxStreak || 0, achievements: Array.isArray(profile?.achievements) ? profile.achievements : [], element: normalizeElement(profile?.element), elementSymbol: ELEMENTS[normalizeElement(profile?.element)].symbol, streakStyle: ratingColor(Number(profile?.duelRating ?? profile?.rating ?? 0)).id, ratingColorName: ratingColor(Number(profile?.duelRating ?? profile?.rating ?? 0)).name, place: room.finalResults?.find(x => x.playerId === p.id)?.place || null, ratingChange: room.finalResults?.find(x => x.playerId === p.id)?.ratingChange ?? null, colorId: p.colorId, color: playerColor(p)?.hex || null, isBot: p.isBot, points: p.points, shieldHp: Number.isFinite(p.shieldHp) ? p.shieldHp : Math.max(1, 121 - (p.points || 0)), handCount: p.hand.length, eliminated: p.eliminated, readyNextRound: Boolean(p.readyNextRound), isCurrent: room.phase === 'playing' && index === room.currentIndex, currentStreak: room.streak?.playerId === p.id && room.players[room.currentIndex]?.id === p.id ? room.streak.count : 0 }; }),
     hand: me ? me.hand.map(card => ({ ...publicCard(card), playable: Boolean(isMyTurn && (room.initialOpeningPending && room.openingPlayerId === playerId ? (!room.openingCardId || card.id === room.openingCardId || (me.hand.find(x => x.id === room.openingCardId)?.rank === card.rank) || (me.hand.find(x => x.id === room.openingCardId)?.rank === '9' && card.rank !== '9')) : (room.freeOpeningTurn || (currentTop && canPlayForPlayer(me, card, currentTop, room.activeSuit))))) })) : [], discard: room.discard.slice(-1).map(publicCard), activeSuit: room.activeSuit,
     deckCount: room.deck.length, log: room.log.slice(-24), roundWinner: room.roundWinner, champion: room.champion, roundSummary: room.roundSummary || null, roundEndsAt: room.roundEndsAt || null,
     colorOptions: [],
@@ -672,12 +680,10 @@ function attachPlayer(socket, room, player, reconnected = false) {
 function statsFor(socket) {
   const p = profileForSocket(socket);
   const allProfiles = [...profiles.values()];
-  const leaderboard = allProfiles.sort((a, b) => (b.rating || 0) - (a.rating || 0) || b.wins - a.wins || b.gamesPlayed - a.gamesPlayed).slice(0, 20).map(publicProfile);
-  const duelLeaderboard = allProfiles.filter(x => (x.duelGames || x.gamesPlayed || 0) > 0).sort((a,b) => (b.duelRating ?? b.rating ?? 0) - (a.duelRating ?? a.rating ?? 0)).slice(0,20).map(publicProfile);
-  const groupLeaderboard = allProfiles.filter(x => (x.groupGames || 0) > 0).sort((a,b) => (b.groupRating || 0) - (a.groupRating || 0)).slice(0,20).map(publicProfile);
+  const duelLeaderboard = allProfiles.filter(x => (x.duelGames || 0) > 0).sort((a,b) => (b.duelRating ?? b.rating ?? 0) - (a.duelRating ?? a.rating ?? 0) || (b.duelWins || 0) - (a.duelWins || 0)).slice(0,100).map(publicProfile);
   const friends = (p.friends || []).map(fid => [...profiles.values()].find(x => x.profileId === fid)).filter(Boolean).map(publicProfile);
   const history = matchHistory.filter(m => m.players.some(x => x.profileId === p.profileId)).slice(0, 20);
-  socket.emit('statsData', { me: publicProfile(p), leaderboard, duelLeaderboard, groupLeaderboard, elementLeaderboard: elementTotals(), friends, recentPlayers: p.recentPlayers || [], history });
+  socket.emit('statsData', { me: publicProfile(p), leaderboard: duelLeaderboard, duelLeaderboard, groupLeaderboard: [], elementLeaderboard: elementTotals(), friends, recentPlayers: p.recentPlayers || [], history });
 }
 
 function botDifficultyValue(value) { return ['easy','normal','hard'].includes(value) ? value : 'normal'; }

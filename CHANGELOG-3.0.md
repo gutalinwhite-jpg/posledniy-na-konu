@@ -72,3 +72,11 @@
 - Achievement unlocks trigger a live animated notification.
 - Earned medals appear under player names in profiles and during match introductions.
 - Criteria include first ranked win, three consecutive wins, placements 2–4, duel rating milestones, 10 matches, x4 streak, and five group wins.
+
+
+## v43 — рейтинг 1×1 и отдельные меню
+- Рейтинговым режимом остаётся только дуэль 1×1: победа +10, поражение −3. Групповые партии не меняют рейтинг.
+- Рейтинг стихий суммирует только рейтинги 1×1 игроков, закреплённых за стихией.
+- Статистика разделена на отдельные экраны мирового рейтинга 1×1 и рейтинга стихий.
+- Убран заголовок «Мой профиль», обновлена шапка досье и статистические показатели.
+- Добавлены индивидуальные реакции на нажатия в меню для Огня, Воды, Земли и Воздуха.
