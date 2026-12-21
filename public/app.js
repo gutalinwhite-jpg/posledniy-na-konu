@@ -689,6 +689,18 @@ function showStreak(text, count = 2, style = 'blue', element = 'fire') {
   el.style.setProperty('--streak-level', String(level));
   el.className = `streak-flash streak-level-${level}`;
   if (table) {
+    table.querySelectorAll('.element-streak').forEach(n => n.remove());
+    const effect = document.createElement('div');
+    effect.className = 'element-streak'; effect.dataset.element = element;
+    effect.setAttribute('aria-hidden','true');
+    effect.style.setProperty('--ec', elementColors[element]);
+    const runes = {earth:'ᛟ', water:'ᛚ', air:'ᚨ', fire:'ᚲ'};
+    effect.innerHTML = `<span class="halo"></span><span class="rune">${runes[element]}</span>` + Array.from({length:Math.min(24, 8+level*2)},(_,i)=>{
+      const a=i*2.39996, r=65+(i%5)*24;
+      return `<i class="mote" style="--dx:${Math.cos(a)*r}px;--dy:${Math.sin(a)*r}px;--delay:${(i%5)*0.06}s"></i>`;
+    }).join('');
+    table.appendChild(effect);
+    setTimeout(()=>effect.remove(), 2900);
     table.classList.remove('streak-table-active');
     table.dataset.streakLevel = String(level);
     void table.offsetWidth;
