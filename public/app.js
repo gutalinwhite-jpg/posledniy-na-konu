@@ -755,7 +755,9 @@ function showMatchIntro(s) {
     SFX.play('introAvatar');
     introTimer = setTimeout(() => {
       card.classList.replace('avatar-phase', 'profile-phase');
-      copy.innerHTML = `<div class="intro-profile-copy"><b>${escapeHTML(player.name || 'Игрок')}</b><p>${escapeHTML(player.bio || 'Без описания')}</p></div>`;
+      const medals = Array.isArray(player.achievements) ? player.achievements : [];
+      const medalStrip = medals.length ? `<div class="intro-medal-strip">${medals.slice(0, 4).map(m => `<img src="/medal-${encodeURIComponent(m.icon || m.id)}.svg" alt="${escapeHTML(m.title)}" title="${escapeHTML(m.title)}">`).join('')}${medals.length > 4 ? `<span>+${medals.length - 4}</span>` : ''}</div>` : '<div class="intro-no-medals">Медали пока не получены</div>';
+      copy.innerHTML = `<div class="intro-profile-copy"><b>${escapeHTML(player.name || 'Игрок')}</b><p>${escapeHTML(player.bio || 'Без описания')}</p>${medalStrip}</div>`;
       copy.classList.remove('intro-copy-in'); void copy.offsetWidth; copy.classList.add('intro-copy-in');
       SFX.play('introProfile');
       introTimer = setTimeout(() => {
@@ -778,10 +780,31 @@ function openQuickProfile(profileId) {
   selectedProfileId = profileId;
   $('quickProfileName').textContent = profile.name || 'Игрок';
   $('quickProfileBio').textContent = profile.bio || 'Пока ничего не рассказал о себе.';
+  renderMedalShelf($('quickProfileMedals'), profile.achievements || []);
   $('quickProfileAvatar').innerHTML = profile.photoUrl ? `<img src="${escapeHTML(profile.photoUrl)}" alt="">` : escapeHTML((profile.name || 'И').slice(0,1).toUpperCase());
   $('quickProfileStats').innerHTML = `<div class="profile-stat"><b>${profile.duelRating ?? profile.rating ?? 0}</b><span>рейтинг 1х1</span></div><div class="profile-stat"><b>${profile.groupRating || 0}</b><span>групповой рейтинг</span></div><div class="profile-stat"><b>${profile.gamesPlayed || 0}</b><span>матчей</span></div>`;
   $('quickProfileModal').classList.remove('hidden');
 }
+function renderMedalShelf(target, medals = []) {
+  if (!target) return;
+  const earned = Array.isArray(medals) ? medals : [];
+  target.innerHTML = earned.length
+    ? earned.map(m => `<div class="medal-mini" title="${escapeHTML(m.title)} — ${escapeHTML(m.description || '')}"><img src="/medal-${encodeURIComponent(m.icon || m.id)}.svg" alt=""><span>${escapeHTML(m.title)}</span></div>`).join('')
+    : '<span class="medal-empty">Пока нет медалей · первые достижения уже ждут</span>';
+}
+function showAchievementUnlock(medal) {
+  const host = $('achievementToast'); if (!host || !medal) return;
+  $('achievementToastTitle').textContent = medal.title || 'Новое достижение';
+  $('achievementToastDescription').textContent = medal.description || 'Медаль добавлена в профиль';
+  $('achievementToastIcon').src = `/medal-${encodeURIComponent(medal.icon || medal.id)}.svg`;
+  host.classList.remove('hidden', 'achievement-out');
+  void host.offsetWidth; host.classList.add('achievement-in');
+  SFX.play('achievement');
+  clearTimeout(window.achievementToastTimer);
+  window.achievementToastTimer = setTimeout(() => { host.classList.remove('achievement-in'); host.classList.add('achievement-out'); setTimeout(() => host.classList.add('hidden'), 500); }, 4400);
+  if (myProfile) { myProfile.achievements = [...(myProfile.achievements || []).filter(x => x.id !== medal.id), medal]; }
+}
+socket.on('achievementUnlocked', medal => showAchievementUnlock(medal));
 function openProfile(profileId) {
   let profile = profileId === myProfile?.profileId ? myProfile : (state?.players?.find(p => p.profileId === profileId) || statsData?.leaderboard?.find(p => p.profileId === profileId) || statsData?.friends?.find(p => p.profileId === profileId));
   if (!profile) { if (profileId === myProfile?.profileId) profile = myProfile; else return toast('Профиль пока недоступен.'); }
@@ -790,6 +813,7 @@ function openProfile(profileId) {
   $('profileName').textContent = profile.name || 'Игрок';
   $('profileTelegram').textContent = profile.username ? `@${profile.username}` : (profile.isBot ? 'Компьютерный соперник' : '');
   $('profileBio').textContent = profile.bio || 'Пока ничего не рассказал о себе.';
+  renderMedalShelf($('profileMedals'), profile.achievements || []);
   $('profileAvatar').innerHTML = profile.photoUrl ? `<img src="${escapeHTML(profile.photoUrl)}" alt="">` : escapeHTML((profile.name || 'И').slice(0,1).toUpperCase());
   $('profileStats').innerHTML = `<div class="profile-stat"><b>${profile.duelRating ?? profile.rating ?? 0}</b><span>рейтинг 1х1</span></div><div class="profile-stat"><b>${profile.groupRating || 0}</b><span>групповой рейтинг</span></div><div class="profile-stat"><b>${profile.duelGames || 0}</b><span>дуэлей</span></div><div class="profile-stat"><b>${profile.groupGames || 0}</b><span>групповых игр</span></div><div class="profile-stat hot"><b>${profile.maxStreak || 0}</b><span>макс. стрик</span></div>`;
   $('profileEdit').classList.toggle('hidden', !isMine);

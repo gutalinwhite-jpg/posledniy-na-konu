@@ -31,12 +31,12 @@
       </section>
     </main>
     <div id="quickProfileModal" class="stats-modal hidden" role="dialog" aria-modal="true" aria-labelledby="quickProfileName">
-      <div class="stats-card quick-profile-card"><div class="stats-head"><div class="panel-kicker">ИГРОК ЗА СТОЛОМ</div><button id="closeQuickProfileBtn" class="icon-btn">✕</button></div><div class="profile-hero"><div id="quickProfileAvatar" class="profile-avatar">♠</div><div><h3 id="quickProfileName">Игрок</h3><div id="quickProfileBio" class="profile-bio"></div></div></div><div id="quickProfileStats" class="my-stats"></div><button id="quickProfileOpenBtn" class="primary-btn">Перейти в профиль <span>→</span></button></div>
+      <div class="stats-card quick-profile-card"><div class="stats-head"><div class="panel-kicker">ИГРОК ЗА СТОЛОМ</div><button id="closeQuickProfileBtn" class="icon-btn">✕</button></div><div class="profile-hero"><div id="quickProfileAvatar" class="profile-avatar">♠</div><div><h3 id="quickProfileName">Игрок</h3><div id="quickProfileBio" class="profile-bio"></div><div id="quickProfileMedals" class="profile-medal-shelf"></div></div></div><div id="quickProfileStats" class="my-stats"></div><button id="quickProfileOpenBtn" class="primary-btn">Перейти в профиль <span>→</span></button></div>
     </div>
     <div id="profileModal" class="stats-modal hidden" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
       <div class="stats-card profile-card">
         <div class="stats-head"><div><div class="panel-kicker">ИГРОВОЙ ПРОФИЛЬ</div><h2 id="profileTitle">Профиль игрока</h2></div><button id="closeProfileBtn" class="icon-btn">✕</button></div>
-        <div class="profile-hero"><div id="profileAvatar" class="profile-avatar">♠</div><div><h3 id="profileName">Игрок</h3><div id="profileTelegram" class="profile-telegram"></div><p id="profileBio" class="profile-bio">Пока ничего не рассказал о себе.</p></div></div>
+        <div class="profile-hero"><div id="profileAvatar" class="profile-avatar">♠</div><div><h3 id="profileName">Игрок</h3><div id="profileTelegram" class="profile-telegram"></div><p id="profileBio" class="profile-bio">Пока ничего не рассказал о себе.</p><div id="profileMedals" class="profile-medal-shelf"></div></div></div>
         <div id="profileStats" class="my-stats"></div>
         <div id="profileEdit" class="profile-edit"><div class="panel-kicker">НАСТРОЙКИ ПРОФИЛЯ</div><label for="profileNameInput">Имя / ник</label><input id="profileNameInput" maxlength="24" placeholder="Твой ник"><label for="profileBioInput">О себе · до 20 слов</label><textarea id="profileBioInput" maxlength="180" rows="2" placeholder="Напиши пару слов о себе"></textarea><label for="profileElementSelect">Твоя стихия</label><select id="profileElementSelect" class="profile-streak-select"><option value="fire">🔥 Огонь</option><option value="water">💧 Вода</option><option value="earth">🪨 Земля</option><option value="air">🌪️ Воздух</option></select><div class="fineprint">Твой рейтинг 1х1 и групповой рейтинг суммируются в общий рейтинг выбранной стихии. При смене стихии твой вклад перейдёт в новую команду.</div><label for="profileAvatarFile">Аватар</label><input id="profileAvatarFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif"><div class="rating-style-label">Цвет профиля и эффекта «Стрик» определяется автоматически по рейтингу</div><div class="streak-style-preview streak-color-green" id="streakStylePreview"><b>×2</b><span>СТРИК · 0+</span></div><div class="fineprint" id="avatarHint">В Telegram можно использовать фото профиля автоматически. Свой аватар можно загрузить здесь.</div><button id="saveProfileBtn" class="primary-btn">Сохранить профиль</button></div>
       </div>
@@ -50,7 +50,7 @@
         <section class="history-section"><h3>📜 Последние партии</h3><div id="matchHistory" class="stats-list"></div></section>
       </div>
     </div>
-    <div id="toast" class="toast"></div>
+    <div id="toast" class="toast"></div><aside id="achievementToast" class="achievement-toast hidden" role="status" aria-live="polite"><img id="achievementToastIcon" src="" alt="Медаль"><div><span class="achievement-toast-kicker">НОВОЕ ДОСТИЖЕНИЕ</span><b id="achievementToastTitle">Первая корона</b><small id="achievementToastDescription"></small></div><i>✦</i></aside>
     <footer>BRIDGE ICON <span>Собери свою стратегию. Останься за столом.</span></footer>
   </div>
   <script src="/socket.io/socket.io.js"></script><script src="/app.js"></script>
