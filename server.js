@@ -39,10 +39,10 @@ function ratingColor(rating) {
   return [...PLAYER_COLORS].reverse().find(color => value >= color.minRating) || PLAYER_COLORS[0];
 }
 const ELEMENTS = {
-  fire: { id: 'fire', name: 'Огонь', symbol: '🔥', color: '#ff7138' },
-  water: { id: 'water', name: 'Вода', symbol: '💧', color: '#55baff' },
-  earth: { id: 'earth', name: 'Земля', symbol: '🪨', color: '#a8c46a' },
-  air: { id: 'air', name: 'Воздух', symbol: '🌪️', color: '#d8eaff' }
+  fire: { id: 'fire', name: 'Огонь', symbol: 'ᚲ', color: '#ff7138' },
+  water: { id: 'water', name: 'Вода', symbol: 'ᛚ', color: '#55baff' },
+  earth: { id: 'earth', name: 'Земля', symbol: 'ᛟ', color: '#a8c46a' },
+  air: { id: 'air', name: 'Воздух', symbol: 'ᚨ', color: '#d8eaff' }
 };
 function normalizeElement(value) { return ELEMENTS[value] ? value : 'fire'; }
 function elementTotals() {
@@ -108,7 +108,7 @@ function defaultProfile(identityKey, user = {}, fallbackName = 'Игрок') {
     profileId: id(), identityKey,
     name: String([user.first_name, user.last_name].filter(Boolean).join(' ') || fallbackName).slice(0, 24),
     username: user.username || '', photoUrl: user.photo_url || '',
-    gamesPlayed: 0, wins: 0, roundWins: 0, maxStreak: 0, element: 'fire', streakStyle: 'blue', duelRating: 0, groupRating: 0, duelGames: 0, groupGames: 0, duelWins: 0, groupWins: 0,
+    gamesPlayed: 0, wins: 0, roundWins: 0, maxStreak: 0, element: 'fire', factionChosen: false, streakStyle: 'blue', duelRating: 0, groupRating: 0, duelGames: 0, groupGames: 0, duelWins: 0, groupWins: 0,
     friends: [], recentPlayers: []
   };
 }
@@ -122,7 +122,7 @@ function getProfile(identityKey, user = {}, fallbackName = 'Игрок') {
   return p;
 }
 function publicProfile(p) {
-  return { profileId: p.profileId, name: p.name, username: p.username, element: normalizeElement(p.element), elementName: ELEMENTS[normalizeElement(p.element)].name, elementSymbol: ELEMENTS[normalizeElement(p.element)].symbol, elementColor: ELEMENTS[normalizeElement(p.element)].color, photoUrl: p.avatarUrl || p.photoUrl || '', bio: p.bio || '', rating: Number(p.rating || 0), duelRating: Number(p.duelRating ?? p.rating ?? 0), groupRating: Number(p.groupRating || 0), duelGames: Number(p.duelGames || 0), groupGames: Number(p.groupGames || 0), duelWins: Number(p.duelWins || 0), groupWins: Number(p.groupWins || 0),
+  return { profileId: p.profileId, name: p.name, username: p.username, factionChosen: Boolean(p.factionChosen), element: normalizeElement(p.element), elementName: ELEMENTS[normalizeElement(p.element)].name, elementSymbol: ELEMENTS[normalizeElement(p.element)].symbol, elementColor: ELEMENTS[normalizeElement(p.element)].color, photoUrl: p.avatarUrl || p.photoUrl || '', bio: p.bio || '', rating: Number(p.rating || 0), duelRating: Number(p.duelRating ?? p.rating ?? 0), groupRating: Number(p.groupRating || 0), duelGames: Number(p.duelGames || 0), groupGames: Number(p.groupGames || 0), duelWins: Number(p.duelWins || 0), groupWins: Number(p.groupWins || 0),
     gamesPlayed: p.gamesPlayed || 0, wins: p.wins || 0, roundWins: p.roundWins || 0, maxStreak: p.maxStreak || 0, achievements: Array.isArray(p.achievements) ? p.achievements : [], ratingColor: ratingColor(Number(p.duelRating ?? p.rating ?? 0) + Number(p.groupRating || 0)).id, ratingColorName: ratingColor(Number(p.duelRating ?? p.rating ?? 0) + Number(p.groupRating || 0)).name, ratingColorHex: ratingColor(Number(p.duelRating ?? p.rating ?? 0) + Number(p.groupRating || 0)).hex };
 }
 let saveTimer = null;
@@ -820,6 +820,15 @@ io.on('connection', socket => {
     const existing = resumable.players.find(p => !p.isBot && p.identityKey === socket.data.identityKey);
     if (existing) attachPlayer(socket, resumable, existing, true);
   }
+  socket.on('chooseFaction', value => {
+    const profile = profileForSocket(socket);
+    if (!profile || profile.factionChosen || !Object.hasOwn(ELEMENTS, value)) return;
+    profile.element = value;
+    profile.factionChosen = true;
+    saveData();
+    socket.emit('profileUpdated', publicProfile(profile));
+  });
+  socket.on('requestFactionStats', () => socket.emit('factionStats', elementTotals()));
   socket.on('chatMessage', raw => {
     const room = roomOf(socket); if (!room) return;
     const player = room.players.find(p => p.id === socket.data.playerId);
@@ -986,7 +995,7 @@ io.on('connection', socket => {
     } else if (avatar && !/^https:\/\//i.test(avatar) && !/^\/uploads\/[a-zA-Z0-9._-]+$/.test(avatar)) {
       return socket.emit('errorMessage', 'Аватар должен быть изображением.');
     }
-    profile.name = name; profile.customName = true; profile.bio = bio; profile.avatarUrl = avatar; profile.element = normalizeElement(data?.element);
+    profile.name = name; profile.customName = true; profile.bio = bio; profile.avatarUrl = avatar; 
     for (const room of rooms.values()) {
       const player = room.players.find(x => x.profileId === profile.profileId);
       if (player) { player.name = name; player.photoUrl = avatar || profile.photoUrl || ''; }
