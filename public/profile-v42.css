@@ -1,0 +1,25 @@
+/* Player dossier and league hall */
+#profileModal,#statsModal,#quickProfileModal{--ink:#101722;--gold:#e6c482;--muted:#a9b5c8;--line:#b5a5e43d;background:#050914e8;backdrop-filter:blur(12px);align-items:center}
+#profileModal .stats-card,#statsModal .stats-card,#quickProfileModal .stats-card{background:radial-gradient(ellipse at 95% 0%,#443765 0%,transparent 42%),linear-gradient(155deg,#202b3d,#101824 70%);border:1px solid #aa96dd77;border-radius:22px;padding:24px;color:#e9e9f2;box-shadow:0 24px 90px #000b,inset 0 1px #ffffff20;max-height:90vh;overflow:auto;scrollbar-color:#74659b #151d2b}
+#profileModal .stats-card{max-width:680px} #statsModal .stats-card{max-width:850px}
+#profileModal .stats-head,#statsModal .stats-head,#quickProfileModal .stats-head{border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:16px}
+#profileModal .panel-kicker,#statsModal .panel-kicker{color:var(--gold);letter-spacing:.18em;font-size:10px}
+#profileModal .profile-hero,#quickProfileModal .profile-hero{position:relative;background:linear-gradient(110deg,#3b3456,#202c40);border:1px solid #b5a5e44a;border-radius:16px;padding:20px;margin:0 0 16px;align-items:center;overflow:hidden}
+#profileModal .profile-avatar,#quickProfileModal .profile-avatar{border:2px solid var(--gold);box-shadow:0 0 0 4px #bda2ff25,0 6px 20px #0008;background:#242d44;color:var(--gold);flex-shrink:0}
+#profileModal .profile-bio,#quickProfileModal .profile-bio{color:var(--muted);line-height:1.45;margin:5px 0}
+#profileModal .my-stats,#statsModal .my-stats,#quickProfileModal .my-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:0 0 18px}
+#profileModal .profile-stat,#statsModal .profile-stat,#quickProfileModal .profile-stat{background:linear-gradient(145deg,#28364b,#1a2333);border:1px solid var(--line);border-radius:12px;padding:13px;min-width:0}
+#profileModal .profile-stat b,#statsModal .profile-stat b,#quickProfileModal .profile-stat b{color:#f3e5c4;font-size:23px;font-variant-numeric:tabular-nums}
+#profileModal .profile-stat span,#statsModal .profile-stat span,#quickProfileModal .profile-stat span{color:var(--muted);font-size:11px}
+#profileModal .profile-edit{border:1px solid var(--line);background:#121c2c;border-radius:14px;padding:16px;gap:8px}
+#profileModal .profile-edit input,#profileModal .profile-edit textarea,#profileModal .profile-edit select{background:#202b3e;color:#eee;border:1px solid #72668f;border-radius:8px;padding:9px}
+#profileModal .profile-edit label{color:#d5c7ef;font-size:12px}
+#statsModal .stats-columns{gap:16px;align-items:start}
+#statsModal .stats-columns section,#statsModal .history-section{background:#151f2f;border:1px solid var(--line);border-radius:14px;padding:14px}
+#statsModal h3{color:var(--gold);font-size:13px;letter-spacing:.05em;margin:12px 0 8px} #statsModal h3:first-child{margin-top:0}
+#statsModal .stats-row,#statsModal .history-row{background:#253248;border:1px solid #9b8bc52a;border-radius:9px;padding:10px;color:#e1e4ee;font-size:12px}
+#statsModal .rank-num,#statsModal .stats-row strong{color:var(--gold)}
+#statsModal .empty-stats{color:var(--muted);font-size:12px;padding:10px 4px}
+#statsModal .mini-action,#profileModal .icon-btn,#statsModal .icon-btn{background:#30394e;color:#e7dcff;border:1px solid #8e7cb3;border-radius:9px}
+#profileModal .primary-btn{background:linear-gradient(120deg,#7654aa,#4b397b);color:white;border:1px solid #b8a0ed}
+@media(max-width:620px){#profileModal .stats-card,#statsModal .stats-card,#quickProfileModal .stats-card{padding:14px;max-height:94vh}#profileModal .my-stats,#statsModal .my-stats,#quickProfileModal .my-stats{grid-template-columns:repeat(2,minmax(0,1fr))}#profileModal .profile-hero{padding:12px}#statsModal .stats-columns{grid-template-columns:1fr}}
