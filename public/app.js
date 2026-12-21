@@ -756,7 +756,7 @@ function showMatchIntro(s) {
     introTimer = setTimeout(() => {
       card.classList.replace('avatar-phase', 'profile-phase');
       const medals = Array.isArray(player.achievements) ? player.achievements : [];
-      const medalStrip = medals.length ? `<div class="intro-medal-strip">${medals.slice(0, 4).map(m => `<img src="/medal-${encodeURIComponent(m.icon || m.id)}.svg" alt="${escapeHTML(m.title)}" title="${escapeHTML(m.title)}">`).join('')}${medals.length > 4 ? `<span>+${medals.length - 4}</span>` : ''}</div>` : '<div class="intro-no-medals">Медали пока не получены</div>';
+      const medalStrip = medals.length ? `<div class="intro-medal-strip">${medals.slice(0, 4).map(m => `<img src="/medal-${encodeURIComponent(m.icon || m.id)}.svg" alt="${escapeHTML(m.title)}" title="${escapeHTML(m.title)} — ${escapeHTML(m.description || '')}">`).join('')}${medals.length > 4 ? `<span>+${medals.length - 4}</span>` : ''}</div>` : '<div class="intro-no-medals">Медали пока не получены</div>';
       copy.innerHTML = `<div class="intro-profile-copy"><b>${escapeHTML(player.name || 'Игрок')}</b><p>${escapeHTML(player.bio || 'Без описания')}</p>${medalStrip}</div>`;
       copy.classList.remove('intro-copy-in'); void copy.offsetWidth; copy.classList.add('intro-copy-in');
       SFX.play('introProfile');
@@ -789,8 +789,15 @@ function renderMedalShelf(target, medals = []) {
   if (!target) return;
   const earned = Array.isArray(medals) ? medals : [];
   target.innerHTML = earned.length
-    ? earned.map(m => `<div class="medal-mini" title="${escapeHTML(m.title)} — ${escapeHTML(m.description || '')}"><img src="/medal-${encodeURIComponent(m.icon || m.id)}.svg" alt=""><span>${escapeHTML(m.title)}</span></div>`).join('')
-    : '<span class="medal-empty">Пока нет медалей · первые достижения уже ждут</span>';
+    ? earned.map(m => `<button type="button" class="medal-mini medal-button" title="${escapeHTML(m.title)} — ${escapeHTML(m.description || '')}" aria-label="${escapeHTML(m.title)}"><img src="/medal-${encodeURIComponent(m.icon || m.id)}.svg" alt="${escapeHTML(m.title)}"></button>`).join('')
+    : '<span class="medal-empty">Нет медалей</span>';
+  target.querySelectorAll('button').forEach((btn, i) => btn.onclick = () => {
+    const m = earned[i]; const panel = document.createElement('dialog');
+    panel.className = 'medal-detail';
+    panel.innerHTML = `<img src="/medal-${encodeURIComponent(m.icon || m.id)}.svg" alt=""><h3>${escapeHTML(m.title)}</h3><p>${escapeHTML(m.description || '')}</p><button>Закрыть</button>`;
+    document.body.appendChild(panel); panel.querySelector('button').onclick = () => panel.close();
+    panel.onclose = () => panel.remove(); panel.showModal();
+  });
 }
 function showAchievementUnlock(medal) {
   const host = $('achievementToast'); if (!host || !medal) return;
@@ -836,13 +843,13 @@ function render() {
   };
   $('playersList').innerHTML = state.players.map(p => {
     const v = playerMarkup(p);
-    return `<div class="player-row element-${p.element || 'fire'} ${p.isCurrent ? 'current' : ''} ${p.eliminated ? 'out' : ''} ${v.gained ? 'cards-gained' : ''}" style="--player-color:${escapeHTML(p.color || '#87ffd0')}"><div class="shield-avatar-wrap shield-stage-${Math.min(6,Math.floor((121-Math.max(0,p.shieldHp ?? 121))/20))}" style="--shield-color:${escapeHTML(p.color || '#87ffd0')};--shield-hp:${Math.max(0, p.shieldHp ?? 121)}"><button class="player-avatar profile-click" data-profile-id="${p.profileId || ''}">${v.avatar}</button><span class="shield-ring"></span><small class="shield-hp-label">${Math.max(0,p.shieldHp ?? 121)} HP</small></div><div class="player-main"><div class="player-name">${escapeHTML(p.name)} ${p.id === state.meId ? '<small>(ты)</small>' : ''} ${v.streak}</div><div class="player-meta">${p.eliminated ? 'ВЫБЫЛ' : p.isBot ? 'КОМПЬЮТЕР' : state.phase === 'roundEnd' ? (p.readyNextRound ? 'ГОТОВ К РАУНДУ' : 'ОЖИДАЕТ') : p.isCurrent ? 'ХОДИТ СЕЙЧАС' : `${p.handCount} карт`} · макс. стрик ${p.maxStreak || 0}</div></div>${v.backs}<div class="player-score">${p.points} оч.</div></div>`;
+    return `<div class="player-row element-${p.element || 'fire'} ${p.isCurrent ? 'current' : ''} ${p.eliminated ? 'out' : ''} ${v.gained ? 'cards-gained' : ''}" style="--player-color:${escapeHTML(p.color || '#87ffd0')}"><div class="shield-avatar-wrap shield-stage-${Math.min(6,Math.floor((121-Math.max(0,p.shieldHp ?? 121))/20))}" style="--shield-color:${escapeHTML(p.color || '#87ffd0')};--shield-hp:${Math.max(0, p.shieldHp ?? 121)}"><button class="player-avatar profile-click" data-profile-id="${p.profileId || ''}">${v.avatar}</button><span class="shield-ring"></span><small class="shield-hp-label">${Math.max(0,p.shieldHp ?? 121)} HP</small></div><div class="player-main"><div class="player-name">${p.elementSymbol || "ᚲ"} ${escapeHTML(p.name)} ${p.id === state.meId ? '<small>(ты)</small>' : ''} ${v.streak}</div><div class="player-meta">${p.eliminated ? 'ВЫБЫЛ' : p.isBot ? 'КОМПЬЮТЕР' : state.phase === 'roundEnd' ? (p.readyNextRound ? 'ГОТОВ К РАУНДУ' : 'ОЖИДАЕТ') : p.isCurrent ? 'ХОДИТ СЕЙЧАС' : `${p.handCount} карт`} · макс. стрик ${p.maxStreak || 0}</div></div>${v.backs}<div class="player-score">${p.points} оч.</div></div>`;
   }).join('');
   const opponents = state.players.filter(p => p.id !== state.meId && !p.eliminated);
   const seatClasses = ['seat-top-left','seat-top','seat-top-right','seat-right','seat-bottom-right','seat-bottom-left','seat-left'];
   $('tableSeats').innerHTML = !['roundEnd','finished'].includes(state.phase) ? opponents.map((p,i) => {
     const v = playerMarkup(p);
-    return `<div class="table-seat element-${p.element || 'fire'} ${seatClasses[i % seatClasses.length]} ${p.isCurrent ? 'seat-active' : ''} ${v.gained ? 'seat-gained' : ''}" style="--player-color:${escapeHTML(p.color || '#87ffd0')}" data-player-id="${p.id}" data-profile-id="${p.profileId || ''}"><div class="shield-avatar-wrap seat-shield shield-stage-${Math.min(6,Math.floor((121-Math.max(0,p.shieldHp ?? 121))/20))}" style="--shield-color:${escapeHTML(p.color || '#87ffd0')};--shield-hp:${Math.max(0,p.shieldHp ?? 121)}"><button class="seat-avatar profile-click" data-profile-id="${p.profileId || ''}">${v.avatar}</button><span class="shield-ring"></span><small class="seat-shield-hp">${Math.max(0,p.shieldHp ?? 121)} HP</small></div><div class="seat-details"><b>${escapeHTML(p.name)}</b><small>${p.isBot ? 'БОТ' : 'ИГРОК'}${state.phase === 'roundEnd' && !p.eliminated ? (p.readyNextRound ? ' · ГОТОВ' : ' · ОЖИДАЕТ') : p.isCurrent ? ' · ХОДИТ' : ''}</small><strong class="seat-score">${p.points || 0} оч.</strong><div class="seat-cards" aria-label="${p.handCount} карт">${Array.from({length:Math.min(p.handCount,7)},(_,n)=>`<i style="--back-index:${n}">♠</i>`).join('')}<strong>${p.handCount}</strong></div></div></div>`;
+    return `<div class="table-seat element-${p.element || 'fire'} ${seatClasses[i % seatClasses.length]} ${p.isCurrent ? 'seat-active' : ''} ${v.gained ? 'seat-gained' : ''}" style="--player-color:${escapeHTML(p.color || '#87ffd0')}" data-player-id="${p.id}" data-profile-id="${p.profileId || ''}"><div class="shield-avatar-wrap seat-shield shield-stage-${Math.min(6,Math.floor((121-Math.max(0,p.shieldHp ?? 121))/20))}" style="--shield-color:${escapeHTML(p.color || '#87ffd0')};--shield-hp:${Math.max(0,p.shieldHp ?? 121)}"><button class="seat-avatar profile-click" data-profile-id="${p.profileId || ''}">${v.avatar}</button><span class="shield-ring"></span><small class="seat-shield-hp">${Math.max(0,p.shieldHp ?? 121)} HP</small></div><div class="seat-details"><b>${p.elementSymbol || "ᚲ"} ${escapeHTML(p.name)}</b><small>${p.isBot ? 'БОТ' : 'ИГРОК'}${state.phase === 'roundEnd' && !p.eliminated ? (p.readyNextRound ? ' · ГОТОВ' : ' · ОЖИДАЕТ') : p.isCurrent ? ' · ХОДИТ' : ''}</small><strong class="seat-score">${p.points || 0} оч.</strong><div class="seat-cards" aria-label="${p.handCount} карт">${Array.from({length:Math.min(p.handCount,7)},(_,n)=>`<i style="--back-index:${n}">♠</i>`).join('')}<strong>${p.handCount}</strong></div></div></div>`;
   }).join('') : '';
 
   document.body.classList.toggle('in-game', state.phase === 'playing');

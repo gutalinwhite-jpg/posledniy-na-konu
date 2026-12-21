@@ -1,0 +1,30 @@
+
+.faction-overlay.hidden{display:none!important}
+.faction-overlay{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;overflow:auto;background:radial-gradient(ellipse at 50% 35%,color-mix(in srgb,var(--faction) 28%,#101521),#080b13 75%);color:#f4f4ff;transition:background .6s}
+.faction-panel{position:relative;text-align:center;width:min(92%,460px);padding:24px 12px;box-sizing:border-box}
+.faction-panel h2{font-size:clamp(34px,7vw,58px);margin:4px;color:var(--faction);text-shadow:0 0 25px var(--faction)}
+.faction-panel p{margin:4px 0 12px}.faction-panel small{letter-spacing:.25em;color:var(--faction)}
+.faction-emblem{position:relative;display:grid;place-items:center;width:140px;height:140px;margin:12px auto;border:1px solid var(--faction);border-radius:50%;box-shadow:0 0 32px color-mix(in srgb,var(--faction) 55%,transparent),inset 0 0 30px color-mix(in srgb,var(--faction) 35%,transparent);animation:faction-pulse 3s ease-in-out infinite}
+.faction-emblem:before,.faction-emblem:after{content:'';position:absolute;inset:-9px;border:1px dashed var(--faction);border-radius:50%;opacity:.55;animation:faction-spin 18s linear infinite}
+.faction-emblem:after{inset:8px;animation-direction:reverse;opacity:.3}
+.faction-emblem span{font-size:78px;color:var(--faction);text-shadow:0 0 20px var(--faction)}
+.faction-stats{display:flex;justify-content:space-around;gap:6px;border-block:1px solid #ffffff30;padding:10px 0;font-size:12px}
+.faction-stats strong{display:block;font-size:20px;color:var(--faction)}
+.faction-nav{display:flex;align-items:center;justify-content:center;gap:24px;margin:12px}
+.faction-overlay button,.medal-detail button{cursor:pointer;color:inherit;background:#18202e;border:1px solid var(--faction,#aaa);border-radius:10px;padding:8px 18px;font:inherit}
+.faction-nav button{font-size:24px;line-height:1}.faction-confirm{background:var(--faction)!important;color:#10121b!important;font-weight:700!important}
+.faction-note{font-size:12px;opacity:.8;margin-top:8px!important}
+.faction-particles{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.faction-particles i{position:absolute;left:calc(var(--i)*5.7%);bottom:-12px;width:5px;height:5px;background:var(--faction);border-radius:50%;box-shadow:0 0 12px var(--faction);animation:faction-rise calc(5s + var(--i)*.22s) linear infinite;animation-delay:calc(var(--i)*-.7s)}
+.faction-overlay[data-faction=earth] .faction-particles i{border-radius:0;transform:rotate(45deg)}
+.faction-overlay[data-faction=water] .faction-particles i{width:9px;height:9px;background:transparent;border:1px solid var(--faction)}
+.faction-overlay[data-faction=air] .faction-particles i{width:22px;height:2px}
+@keyframes faction-rise{to{bottom:110%;opacity:0;transform:translateX(35px) rotate(180deg)}}
+@keyframes faction-spin{to{transform:rotate(360deg)}}
+@keyframes faction-pulse{50%{transform:scale(1.05);filter:brightness(1.2)}}
+.medal-button{cursor:pointer;border:0;background:transparent;padding:4px}
+.medal-button img{width:42px;height:42px;object-fit:contain}
+.medal-detail{background:#151d29;color:#fff;border:1px solid #8e9bb0;border-radius:16px;text-align:center;max-width:280px}
+.medal-detail img{width:88px;height:88px}
+.medal-detail::backdrop{background:#0009}
+@media(prefers-reduced-motion:reduce){.faction-overlay *{animation:none!important;transition:none!important}}
