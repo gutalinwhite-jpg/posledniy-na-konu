@@ -928,11 +928,10 @@ function render() {
     const awardRows = awards?.rows || [];
     const mvp = awardRows.find(r => r.playerId === awards?.mvpId);
     const winStats = awardRows.find(r => r.playerId === state.roundWinner);
-    const awardCard = (label, r, cls) => r ? `<article class="award-card ${cls}"><small>${label}</small><b>${escapeHTML(r.name)}</b><span>${r.draws} карт добора · ${r.skips} пропусков</span><span>${r.plays} ходов · стрик ${r.maxStreak}</span></article>` : '';
     const perf = state.performanceSummary || [];
     const labels = {worse:'Хуже остальных', average:'Средне', better:'Лучше остальных', world:'Лучший в мире'};
-    const perfMarkup = perf.map(r => `<div class="performance-row"><b>${escapeHTML(state.players.find(p => p.id === r.playerId)?.name || 'Игрок')}</b><span>Урон другим: ${Number(r.damage)||0}</span><span class="perf-${r.tactics}">Тактика: ${labels[r.tactics] || 'Средне'}</span><span class="perf-${r.strategy}">Стратегия: ${labels[r.strategy] || 'Средне'}</span><span>Результат круга: ${escapeHTML(r.result || 'Участие')}</span></div>`).join('');
-    const awardMarkup = mvp ? `<div class="round-awards">${awardCard('♛ ПОБЕДИТЕЛЬ РАУНДА', winStats, 'winner')}${awardCard('✦ MVP РАУНДА', mvp, 'mvp')}</div><div class="performance-list">${perfMarkup}</div>` : '';
+    const perfMarkup = perf.map(r => `<article class="performance-row"><b>${escapeHTML(state.players.find(p => p.id === r.playerId)?.name || 'Игрок')}</b><span>Урон другим: ${Number(r.damage)||0}</span><span class="perf-${r.tactics}">Тактика: ${labels[r.tactics] || 'Средне'}</span><span class="perf-${r.strategy}">Стратегия: ${labels[r.strategy] || 'Средне'}</span>${r.result === 'MVP' || r.result === 'Победа' ? `<span>Результат раунда: ${escapeHTML(r.result)}</span>` : ''}</article>`).join('');
+    const awardMarkup = `<div class="performance-list">${perfMarkup}</div>`;
     $('roundEndText').innerHTML = `${awardMarkup}${reveal ? `<div class="round-reveal-list">${reveal}</div>` : ''}${finalResults}${state.phase === 'roundEnd' ? `<p class="auto-round-note">Новый раунд начнётся, когда все оставшиеся игроки нажмут «Готово».</p><p class="ready-counter">ГОТОВЫ: ${state.readyCount || 0} / ${state.readyTotal || 0}</p>` : ''}`;
     $('nextRoundBtn').classList.toggle('hidden', state.phase !== 'roundEnd' || state.readyTotal === 0 || (!state.canNextRound && !state.isReadyNextRound));
     $('nextRoundBtn').disabled = Boolean(state.isReadyNextRound);
@@ -1033,11 +1032,11 @@ function showStatsView(which) {
   $('statsHome').classList.add('hidden'); $('duelRankingView').classList.toggle('hidden', which !== 'duel'); $('elementRankingView').classList.toggle('hidden', which !== 'elements');
   $('statsTitle').textContent = which === 'duel' ? 'Мировой рейтинг 1×1' : 'Рейтинг стихий';
 }
+// Persistent profile statistics are cumulative; per-round grades belong only on the round-end screen.
 function performanceMarkup(p) {
-  const x = p?.performance; if (!x) return '';
-  const labels = {worse:'Хуже остальных', average:'Средне', better:'Лучше остальных', world:'Лучший в мире'};
-  const last = x.last || {};
-  return `<div class="profile-stat"><b>${Number(x.damage)||0}</b><span>урон другим</span></div><div class="profile-stat perf-${last.tactics}"><b>${labels[last.tactics] || 'Средне'}</b><span>тактика</span></div><div class="profile-stat perf-${last.strategy}"><b>${labels[last.strategy] || 'Средне'}</b><span>стратегия</span></div><div class="profile-stat"><b>${escapeHTML(last.result || '—')}</b><span>результат круга</span></div>`;
+  const x = p?.performance;
+  if (!x) return '';
+  return `<div class="profile-stat"><b>${Number(x.damage)||0}</b><span>урон другим за все раунды</span></div>`;
 }
 function renderStats() {
   if (!statsData) return; const m = statsData.me || {};
