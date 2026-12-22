@@ -102,7 +102,6 @@ function evaluateAchievements(profile, room, place, mode) {
 
 const rooms = new Map();
 const profiles = new Map();
-const globalPerformance = {records: {strategy: 0, tactics: 0}};
 const matchHistory = [];
 
 function id() { return crypto.randomBytes(8).toString('hex'); }
@@ -127,7 +126,7 @@ function getProfile(identityKey, user = {}, fallbackName = 'Игрок') {
 }
 function publicProfile(p) {
   return { profileId: p.profileId, name: p.name, username: p.username, factionChosen: Boolean(p.factionChosen), element: normalizeElement(p.element), elementName: ELEMENTS[normalizeElement(p.element)].name, elementSymbol: ELEMENTS[normalizeElement(p.element)].symbol, elementColor: ELEMENTS[normalizeElement(p.element)].color, photoUrl: p.avatarUrl || p.photoUrl || '', bio: p.bio || '', rating: Number(p.duelRating ?? p.rating ?? 0), duelRating: Number(p.duelRating ?? p.rating ?? 0), groupRating: 0, duelGames: Number(p.duelGames || 0), groupGames: Number(p.groupGames || 0), duelWins: Number(p.duelWins || 0), groupWins: Number(p.groupWins || 0),
-    performance: p.performance || null, gamesPlayed: p.gamesPlayed || 0, wins: p.wins || 0, roundWins: p.roundWins || 0, mvpRounds: p.mvpRounds || 0, maxStreak: p.maxStreak || 0, achievements: Array.isArray(p.achievements) ? p.achievements : [], ratingColor: ratingColor(Number(p.duelRating ?? p.rating ?? 0)).id, ratingColorName: ratingColor(Number(p.duelRating ?? p.rating ?? 0)).name, ratingColorHex: ratingColor(Number(p.duelRating ?? p.rating ?? 0)).hex };
+    gamesPlayed: p.gamesPlayed || 0, wins: p.wins || 0, roundWins: p.roundWins || 0, mvpRounds: p.mvpRounds || 0, maxStreak: p.maxStreak || 0, achievements: Array.isArray(p.achievements) ? p.achievements : [], ratingColor: ratingColor(Number(p.duelRating ?? p.rating ?? 0)).id, ratingColorName: ratingColor(Number(p.duelRating ?? p.rating ?? 0)).name, ratingColorHex: ratingColor(Number(p.duelRating ?? p.rating ?? 0)).hex };
 }
 let saveTimer = null;
 function saveData() {
@@ -138,7 +137,7 @@ function saveData() {
       fs.mkdirSync(DATA_DIR, { recursive: true });
       const safeRooms = [...rooms.values()].map(r => ({ ...r, botTimer: undefined, roundTimer: undefined, players: r.players.map(p => ({ ...p, socketId: null })) }));
       const payload = { version: 2, savedAt: new Date().toISOString(), rooms: safeRooms,
-        performanceRecords: globalPerformance.records, profiles: [...profiles.entries()], matchHistory: matchHistory.slice(-250) };
+        profiles: [...profiles.entries()], matchHistory: matchHistory.slice(-250) };
       const tmp = `${DATA_FILE}.tmp`;
       fs.writeFileSync(tmp, JSON.stringify(payload));
       fs.renameSync(tmp, DATA_FILE);
@@ -150,7 +149,6 @@ function loadData() {
   try {
     if (!fs.existsSync(DATA_FILE)) return;
     const payload = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
-    if (payload.performanceRecords) globalPerformance.records = payload.performanceRecords;
     for (const [key, profile] of payload.profiles || []) {
       // Старый общий рейтинг хранил сумму дуэлей и групповых партий.
       if (!Number.isFinite(profile.duelRating)) profile.duelRating = Math.max(0, Number(profile.rating || 0) - Number(profile.groupRating || 0));
@@ -224,7 +222,7 @@ function aliveCount(room) { return room.players.filter(p => !p.eliminated).lengt
 function topCard(room) { return room.discard[room.discard.length - 1]; }
 function recycle(room) {
   if (room.deck.length || room.discard.length <= 1) return false;
-  const top = room.discard.pop(); room.deck = shuffle(room.discard); for (const c of room.deck) delete room.attackOwners?.[c.id]; room.discard = [top];
+  const top = room.discard.pop(); room.deck = shuffle(room.discard); room.discard = [top];
   room.acesPlayed = 0;
   log(room, '♻ КОЛОДА ПЕРЕВЕРНУТА: сброс перемешан и возвращён в колоду. Счётчик тузов обнулён.');
   return true;
@@ -395,12 +393,12 @@ function recordMatch(room) {
 }
 function roundMetrics(room, player) {
   room.roundMetrics ||= {};
-  return room.roundMetrics[player.id] ||= { draws: 0, skips: 0, plays: 0, maxStreak: 0, combo: 0, pairs: 0, triples: 0, shed: 0, retainedJacks: 0, activeLeft: 0, damage: 0 };
+  return room.roundMetrics[player.id] ||= { draws: 0, skips: 0, plays: 0, maxStreak: 0 };
 }
 function applyAttackDraw(room, player, target, count) {
   let actual = 0;
   if (target && target.id !== player.id) {
-    for (let i = 0; i < count; i++) { const c = drawOne(room, target); if (!c) break; room.attackOwners ||= {}; room.attackOwners[c.id] = player.id; actual++; }
+    for (let i = 0; i < count; i++) { if (!drawOne(room, target)) break; actual++; }
     roundMetrics(room, player).draws += actual;
   }
   return actual;
@@ -427,40 +425,6 @@ function makeRoundAwards(room, winner) {
   }
 }
 
-// Hidden performance scores are compared only within this table. World records
-// are persisted across rounds and can only be set by a winner or the MVP.
-function finalizePerformance(room, winner) {
-  const rows = room.players.filter(p => p.activeThisRound).map(p => {
-    const m = roundMetrics(room, p);
-    // Reward pressure and tempo separately from economical card management.
-    // Scores are internal only; public results contain qualitative labels.
-    return {p, m, strategy: m.damage + Math.max(0, m.maxStreak - 1) * 3 + Math.max(0, m.combo - 1) * 2,
-      tactics: m.pairs * 3 + m.triples * 3 + m.shed + m.retainedJacks * 3 + m.activeLeft * 2};
-  });
-  const mvp = room.roundAwards?.mvpId;
-  const records = (globalPerformance.records ||= {strategy: 0, tactics: 0});
-  const eligible = rows.filter(r => r.p.id === winner.id || r.p.id === mvp);
-  const old = {...records};
-  for (const r of eligible) for (const k of ['strategy','tactics']) records[k] = Math.max(records[k] || 0, r[k]);
-  for (const r of rows) {
-    const profile = r.p.profileId && [...profiles.values()].find(x => x.profileId === r.p.profileId);
-    if (!profile || r.p.isBot) continue;
-    const label = k => {
-      if (eligible.includes(r) && r[k] > 0 && r[k] >= (old[k] || 0) && r[k] === records[k]) return 'world';
-      const others = rows.filter(x => x !== r).map(x => x[k]);
-      if (!others.length) return 'average';
-      const avg = others.reduce((a,b) => a+b,0)/others.length;
-      return r[k] > avg ? 'better' : r[k] < avg ? 'worse' : 'average';
-    };
-    const result = {damage: r.p.id === mvp ? r.m.damage : 0, strategy: label('strategy'), tactics: label('tactics'), result: r.p.id === mvp ? 'MVP' : r.p.id === winner.id ? 'Победа' : 'Участие'};
-    profile.performance ||= {damage: 0, rounds: 0};
-    profile.performance.damage += result.damage;
-    profile.performance.rounds++;
-    profile.performance.last = result;
-    r.p.lastPerformance = result;
-  }
-  room.performanceSummary = rows.map(r => ({playerId:r.p.id, ...(r.p.lastPerformance || {})}));
-}
 function finishRound(room, winner, finalJacks) {
   makeRoundAwards(room, winner);
   clearTimeout(room.roundTimer);
@@ -468,20 +432,12 @@ function finishRound(room, winner, finalJacks) {
   const eliminatedNow = [];
   const penalties = new Map(), shieldEvents = new Map();
   room.players.forEach(p => {
-    if (p.activeThisRound) {
-      const m = roundMetrics(room, p);
-      m.retainedJacks = p.hand.filter(c => c.rank === 'J').length;
-      m.activeLeft = p.hand.filter(c => ['6','7','8','A','K'].includes(c.rank)).length;
-    }
     if (p.id === winner.id || p.eliminated) {
       penalties.set(p.id, 0);
       shieldEvents.set(p.id, { damage: 0, blocked: 0, healed: false, hp: p.shieldHp ?? 121 });
       return;
     }
     const raw = p.hand.reduce((sum, c) => sum + scoreCard(c), 0);
-    const pm = roundMetrics(room, p);
-    pm.retainedJacks = p.hand.filter(c => c.rank === 'J').length;
-    pm.activeLeft = p.hand.filter(c => ['6','7','8','A','K'].includes(c.rank)).length;
     let gained = raw * multiplier, damage = 0, blocked = 0, healed = false;
     const before = Number.isFinite(p.points) ? p.points : 0;
     if (gained <= 25) {
@@ -509,14 +465,6 @@ function finishRound(room, winner, finalJacks) {
         }
       }
     }
-    // Attribute only damage actually applied to the cards forced into this hand.
-    if (gained > 0) for (const c of p.hand) {
-      const owner = room.attackOwners?.[c.id];
-      if (owner && owner !== p.id) {
-        const attacker = room.players.find(x => x.id === owner);
-        if (attacker) roundMetrics(room, attacker).damage += scoreCard(c) * multiplier;
-      }
-    }
     penalties.set(p.id, gained);
     shieldEvents.set(p.id, { damage, blocked, healed, hp: p.shieldHp ?? 121, overflow: Math.max(0, totalSafe(before, gained) - 121) });
   });
@@ -530,7 +478,6 @@ function finishRound(room, winner, finalJacks) {
       shieldHealed: ev.healed, shieldHp: ev.hp, shieldOverflow: ev.overflow,
       totalPoints: p.points, eliminatedNow: eliminatedNow.includes(p.id), eliminated: Boolean(p.eliminated), surrendered: Boolean(p.surrendered), isWinner: p.id === winner.id };
   });
-  finalizePerformance(room, winner);
   const wp = winner.profileId && [...profiles.values()].find(x => x.profileId === winner.profileId);
   if (wp) wp.roundWins++;
   log(room, `${nameFor(winner)} закончил(а) раунд!${multiplier > 1 ? ` Множитель за вальты: ×${multiplier}.` : ''}`);
@@ -550,16 +497,7 @@ function finishRound(room, winner, finalJacks) {
 }
 function totalSafe(before, gained) { return before + gained; }
 
-function recordCombination(room, player, cards) {
-  const m = roundMetrics(room, player);
-  m.combo = Math.max(m.combo, cards.length);
-  m.shed += cards.length;
-  const counts = {};
-  for (const c of cards) { counts[c.rank] = (counts[c.rank] || 0) + 1; delete room.attackOwners?.[c.id]; }
-  for (const n of Object.values(counts)) { if (n === 2) m.pairs++; if (n >= 3) m.triples += n - 2; }
-}
 function resolvePlacedPlay(room, player, cards, previousStreak) {
-  recordCombination(room, player, cards);
   const last = cards[cards.length - 1];
   if (room.pendingSevenFinisherId) {
     const finisher = room.players.find(p => p.id === room.pendingSevenFinisherId);
@@ -632,7 +570,6 @@ function resolveForcedNineClose(room, player, playedCards, previousStreak) {
     log(room, 'Колода закончилась до закрытия девятки.');
   }
   const allCards = [...playedCards, ...autoCards];
-  recordCombination(room, player, allCards);
   room.lastPlayedCards = allCards.map(publicCard);
   room.lastPlayedBy = player.id;
   log(room, `${nameFor(player)} автоматически проводит карты через девятку: ${autoCards.map(c => `${c.rank}${SUIT_SYMBOL[c.suit]}`).join(' ') || 'карт в колоде больше нет'}.`);
@@ -706,7 +643,7 @@ function applyPlay(room, player, ids, declaredSuit) {
 
 function startRound(room) {
   clearTimeout(room.roundTimer); room.roundTimer = null; room.roundEndsAt = null; room.roundSummary = null;
-  room.roundColorPlayerId = null; room.roundMetrics = {}; room.roundAwards = null; room.attackOwners = {};
+  room.roundColorPlayerId = null; room.roundMetrics = {}; room.roundAwards = null;
   room.lastPlayedCards = null; room.lastPlayedBy = null;
   const previousWinnerId = (room.roundNumber || 0) > 0 ? room.roundWinner : null;
   room.deck = makeDeck(); room.discard = []; room.activeSuit = null; room.direction = 1; room.streak = null;
@@ -757,7 +694,7 @@ function viewFor(room, playerId) {
   const hasPlayableCard = Boolean(me && (room.initialOpeningPending && room.openingPlayerId === playerId ? (room.openingCardId ? me.hand.some(c => String(c.id) === String(room.openingCardId)) : me.hand.length > 0) : ((room.freeOpeningTurn && isMyTurn) || (currentTop && me.hand.some(c => canPlayForPlayer(me, c, currentTop, room.activeSuit))))));
   return {
     code: room.code, phase: room.phase, hostId: room.hostId, meId: playerId, mode: room.mode || 'kubrik',
-    players: room.players.map((p, index) => { const profile = p.profileId ? [...profiles.values()].find(x => x.profileId === p.profileId) : null; return { id: p.id, profileId: p.profileId || null, name: nameFor(p), username: p.username || '', photoUrl: profile ? (profile.avatarUrl || profile.photoUrl || '') : (p.photoUrl || ''), bio: profile?.bio || '', rating: profile?.rating || 0, duelRating: profile?.duelRating ?? profile?.rating ?? 0, groupRating: profile?.groupRating || 0, duelGames: profile?.duelGames || 0, groupGames: profile?.groupGames || 0, gamesPlayed: profile?.gamesPlayed || 0, wins: profile?.wins || 0, roundWins: profile?.roundWins || 0, mvpRounds: profile?.mvpRounds || 0, performance: profile?.performance || null, rankPosition: profile && profile.duelGames > 0 ? [...profiles.values()].filter(x => x.duelGames > 0).sort((a,b) => (b.duelRating ?? b.rating ?? 0)-(a.duelRating ?? a.rating ?? 0) || (b.duelWins || 0)-(a.duelWins || 0)).findIndex(x => x.profileId === profile.profileId) + 1 : null, maxStreak: profile?.maxStreak || 0, achievements: Array.isArray(profile?.achievements) ? profile.achievements : [], element: normalizeElement(profile?.element), elementSymbol: ELEMENTS[normalizeElement(profile?.element)].symbol, streakStyle: ratingColor(Number(profile?.duelRating ?? profile?.rating ?? 0)).id, ratingColorName: ratingColor(Number(profile?.duelRating ?? profile?.rating ?? 0)).name, place: room.finalResults?.find(x => x.playerId === p.id)?.place || null, ratingChange: room.finalResults?.find(x => x.playerId === p.id)?.ratingChange ?? null, colorId: p.colorId, color: playerColor(p)?.hex || null, isBot: p.isBot, points: p.points, shieldHp: Number.isFinite(p.shieldHp) ? p.shieldHp : Math.max(1, 121 - (p.points || 0)), handCount: p.hand.length, eliminated: p.eliminated, readyNextRound: Boolean(p.readyNextRound), isCurrent: room.phase === 'playing' && index === room.currentIndex, currentStreak: room.streak?.playerId === p.id && room.players[room.currentIndex]?.id === p.id ? room.streak.count : 0 }; }),
+    players: room.players.map((p, index) => { const profile = p.profileId ? [...profiles.values()].find(x => x.profileId === p.profileId) : null; return { id: p.id, profileId: p.profileId || null, name: nameFor(p), username: p.username || '', photoUrl: profile ? (profile.avatarUrl || profile.photoUrl || '') : (p.photoUrl || ''), bio: profile?.bio || '', rating: profile?.rating || 0, duelRating: profile?.duelRating ?? profile?.rating ?? 0, groupRating: profile?.groupRating || 0, duelGames: profile?.duelGames || 0, groupGames: profile?.groupGames || 0, gamesPlayed: profile?.gamesPlayed || 0, wins: profile?.wins || 0, roundWins: profile?.roundWins || 0, mvpRounds: profile?.mvpRounds || 0, rankPosition: profile && profile.duelGames > 0 ? [...profiles.values()].filter(x => x.duelGames > 0).sort((a,b) => (b.duelRating ?? b.rating ?? 0)-(a.duelRating ?? a.rating ?? 0) || (b.duelWins || 0)-(a.duelWins || 0)).findIndex(x => x.profileId === profile.profileId) + 1 : null, maxStreak: profile?.maxStreak || 0, achievements: Array.isArray(profile?.achievements) ? profile.achievements : [], element: normalizeElement(profile?.element), elementSymbol: ELEMENTS[normalizeElement(profile?.element)].symbol, streakStyle: ratingColor(Number(profile?.duelRating ?? profile?.rating ?? 0)).id, ratingColorName: ratingColor(Number(profile?.duelRating ?? profile?.rating ?? 0)).name, place: room.finalResults?.find(x => x.playerId === p.id)?.place || null, ratingChange: room.finalResults?.find(x => x.playerId === p.id)?.ratingChange ?? null, colorId: p.colorId, color: playerColor(p)?.hex || null, isBot: p.isBot, points: p.points, shieldHp: Number.isFinite(p.shieldHp) ? p.shieldHp : Math.max(1, 121 - (p.points || 0)), handCount: p.hand.length, eliminated: p.eliminated, readyNextRound: Boolean(p.readyNextRound), isCurrent: room.phase === 'playing' && index === room.currentIndex, currentStreak: room.streak?.playerId === p.id && room.players[room.currentIndex]?.id === p.id ? room.streak.count : 0 }; }),
     hand: me ? me.hand.map(card => ({ ...publicCard(card), playable: Boolean(isMyTurn && (room.initialOpeningPending && room.openingPlayerId === playerId ? (!room.openingCardId || card.id === room.openingCardId || (me.hand.find(x => x.id === room.openingCardId)?.rank === card.rank) || (me.hand.find(x => x.id === room.openingCardId)?.rank === '9' && card.rank !== '9')) : (room.freeOpeningTurn || (currentTop && canPlayForPlayer(me, card, currentTop, room.activeSuit))))) })) : [], discard: room.discard.slice(-1).map(publicCard), activeSuit: room.activeSuit,
     deckCount: room.deck.length, log: room.log.slice(-24), roundWinner: room.roundWinner, champion: room.champion, roundSummary: room.roundSummary || null, roundAwards: room.roundAwards || null, roundEndsAt: room.roundEndsAt || null,
     colorOptions: [],
