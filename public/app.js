@@ -761,7 +761,7 @@ function showMatchIntro(s) {
       : `<span>${player.isBot ? '◈' : escapeHTML((player.name || 'И').slice(0,1).toUpperCase())}</span>`;
     const element = ['fire','water','earth','air'].includes(player.element) ? player.element : 'fire';
     const elementMeta = { fire: ['🔥','ОГОНЬ','#ff7138'], water: ['🌊','ВОДА','#55baff'], earth: ['🪨','ЗЕМЛЯ','#a8c46a'], air: ['🌪️','ВОЗДУХ','#d8eaff'] }[element];
-    list.innerHTML = `<article class="intro-sequence-card avatar-phase element-${element}"><div class="intro-element-aura" aria-hidden="true"><i></i><i></i><i></i><b>${elementMeta[0]}</b></div><div class="intro-element-label">${elementMeta[1]}</div><div class="intro-avatar">${avatar}</div><div class="intro-sequence-copy" aria-live="polite"></div></article>`;
+    list.innerHTML = `<article class="intro-sequence-card avatar-phase element-${element}"><div class="intro-element-aura" aria-hidden="true"><i></i><i></i><i></i><b>${elementMeta[0]}</b></div><div class="intro-element-label"><b>${escapeHTML(player.elementSymbol || 'ᚲ')}</b> ${elementMeta[1]}</div><div class="intro-avatar">${avatar}</div><div class="intro-sequence-copy" aria-live="polite"></div></article>`;
     const card = list.firstElementChild;
     const copy = card.querySelector('.intro-sequence-copy');
     overlay.dataset.element = element;
@@ -772,12 +772,12 @@ function showMatchIntro(s) {
       card.classList.replace('avatar-phase', 'profile-phase');
       const medals = Array.isArray(player.achievements) ? player.achievements : [];
       const medalStrip = medals.length ? `<div class="intro-medal-strip">${medals.slice(0, 4).map(m => `<img src="/medal-${encodeURIComponent(m.icon || m.id)}.svg" alt="${escapeHTML(m.title)}" title="${escapeHTML(m.title)} — ${escapeHTML(m.description || '')}">`).join('')}${medals.length > 4 ? `<span>+${medals.length - 4}</span>` : ''}</div>` : '<div class="intro-no-medals">Медали пока не получены</div>';
-      copy.innerHTML = `<div class="intro-profile-copy"><b>${escapeHTML(player.name || 'Игрок')}</b><p>${escapeHTML(player.bio || 'Без описания')}</p>${medalStrip}</div>`;
+      copy.innerHTML = `<div class="intro-profile-copy"><b>${escapeHTML(player.name || 'Игрок')}</b><p>${escapeHTML(player.bio || 'Без описания')}</p><p>✦ MVP раундов: ${Number(player.mvpRounds) || 0}</p>${medalStrip}</div>`;
       copy.classList.remove('intro-copy-in'); void copy.offsetWidth; copy.classList.add('intro-copy-in');
       SFX.play('introProfile');
       introTimer = setTimeout(() => {
         card.classList.replace('profile-phase', 'stats-phase');
-        copy.innerHTML = `<div class="intro-player-stats"><div><b>${Number(player.wins) || 0}</b><span>ПОБЕД</span></div><div><b>${Number(player.rating) || 0}</b><span>РЕЙТИНГ</span></div></div>`;
+        copy.innerHTML = `<div class="intro-player-stats"><div><b>${player.rankPosition ? "#" + Number(player.rankPosition) : "—"}</b><span>МИРОВОЕ МЕСТО</span></div><div><b>${Number(player.duelRating ?? player.rating) || 0}</b><span>РЕЙТИНГ 1×1</span></div><div><b>${Number(player.mvpRounds) || 0}</b><span>MVP</span></div></div>`;
         copy.classList.remove('intro-copy-in'); void copy.offsetWidth; copy.classList.add('intro-copy-in');
         SFX.play('introStats');
         introTimer = setTimeout(() => { index++; introduceNext(); }, 900);
@@ -798,7 +798,7 @@ function openQuickProfile(profileId) {
   $('quickProfileBio').textContent = profile.bio || 'Пока ничего не рассказал о себе.';
   renderMedalShelf($('quickProfileMedals'), profile.achievements || []);
   $('quickProfileAvatar').innerHTML = profile.photoUrl ? `<img src="${escapeHTML(profile.photoUrl)}" alt="">` : escapeHTML((profile.name || 'И').slice(0,1).toUpperCase());
-  $('quickProfileStats').innerHTML = `<div class="profile-stat featured"><b>${profile.duelRating ?? profile.rating ?? 0}</b><span>рейтинг 1×1</span></div><div class="profile-stat"><b>${profile.duelWins || 0}</b><span>побед 1×1</span></div><div class="profile-stat"><b>${profile.gamesPlayed || 0}</b><span>всего партий</span></div>`;
+  $('quickProfileStats').innerHTML = `<div class="profile-stat featured"><b>${profile.duelRating ?? profile.rating ?? 0}</b><span>рейтинг 1×1</span></div><div class="profile-stat"><b>${profile.duelWins || 0}</b><span>побед 1×1</span></div><div class="profile-stat"><b>${profile.gamesPlayed || 0}</b><span>всего партий</span></div><div class="profile-stat"><b>${profile.mvpRounds || 0}</b><span>MVP раундов</span></div>`;
   $('quickProfileModal').classList.remove('hidden');
 }
 function renderMedalShelf(target, medals = []) {
@@ -838,7 +838,7 @@ function openProfile(profileId) {
   $('profileBio').textContent = profile.bio || 'Пока ничего не рассказал о себе.';
   renderMedalShelf($('profileMedals'), profile.achievements || []);
   $('profileAvatar').innerHTML = profile.photoUrl ? `<img src="${escapeHTML(profile.photoUrl)}" alt="">` : escapeHTML((profile.name || 'И').slice(0,1).toUpperCase());
-  $('profileStats').innerHTML = `<div class="profile-stat featured"><b>${profile.duelRating ?? profile.rating ?? 0}</b><span>рейтинг 1×1</span></div><div class="profile-stat"><b>${profile.duelGames || 0}</b><span>рейтинговых дуэлей</span></div><div class="profile-stat"><b>${profile.duelWins || 0}</b><span>побед 1×1</span></div><div class="profile-stat"><b>${profile.gamesPlayed || 0}</b><span>всего партий</span></div><div class="profile-stat hot"><b>${profile.maxStreak || 0}</b><span>макс. стрик</span></div>`;
+  $('profileStats').innerHTML = `<div class="profile-stat featured"><b>${profile.duelRating ?? profile.rating ?? 0}</b><span>рейтинг 1×1</span></div><div class="profile-stat"><b>${profile.duelGames || 0}</b><span>рейтинговых дуэлей</span></div><div class="profile-stat"><b>${profile.duelWins || 0}</b><span>побед 1×1</span></div><div class="profile-stat"><b>${profile.gamesPlayed || 0}</b><span>всего партий</span></div><div class="profile-stat hot"><b>${profile.maxStreak || 0}</b><span>макс. стрик</span></div><div class="profile-stat"><b>${profile.mvpRounds || 0}</b><span>MVP раундов</span></div>`;
   $('profileEdit').classList.toggle('hidden', !isMine);
   if (isMine) { $('profileNameInput').value = profile.name || ''; $('profileBioInput').value = profile.bio || ''; const elMeta = {fire:'🔥 Огонь',water:'💧 Вода',earth:'🪨 Земля',air:'🌪️ Воздух'}; $('profileElementName').textContent = elMeta[profile.element || 'fire']; updateStreakStylePreview(profile); uploadedAvatar = ''; $('profileAvatarFile').value = ''; }
   $('profileModal').classList.remove('hidden');
@@ -922,7 +922,13 @@ function render() {
     if (state.phase === 'finished') {
       finalResults = `<div class="final-results">${[...state.players].sort((a,b) => (a.place || 99) - (b.place || 99)).map(p => `<div class="final-result-row"><span>${p.place || '—'}. ${escapeHTML(p.name)}</span><b class="${(p.ratingChange || 0) > 0 ? 'rating-plus' : (p.ratingChange || 0) < 0 ? 'rating-minus' : ''}">${p.ratingChange > 0 ? '+' : ''}${p.ratingChange ?? 0}</b></div>`).join('')}</div>`;
     }
-    $('roundEndText').innerHTML = `${reveal ? `<div class="round-reveal-list">${reveal}</div>` : ''}${finalResults}${state.phase === 'roundEnd' ? `<p class="auto-round-note">Новый раунд начнётся, когда все оставшиеся игроки нажмут «Готово».</p><p class="ready-counter">ГОТОВЫ: ${state.readyCount || 0} / ${state.readyTotal || 0}</p>` : ''}`;
+    const awards = state.roundAwards;
+    const awardRows = awards?.rows || [];
+    const mvp = awardRows.find(r => r.playerId === awards?.mvpId);
+    const winStats = awardRows.find(r => r.playerId === state.roundWinner);
+    const awardCard = (label, r, cls) => r ? `<article class="award-card ${cls}"><small>${label}</small><b>${escapeHTML(r.name)}</b><span>${r.draws} карт добора · ${r.skips} пропусков</span><span>${r.plays} ходов · стрик ${r.maxStreak}</span><strong>${r.score} баллов</strong></article>` : '';
+    const awardMarkup = mvp ? `<div class="round-awards">${awardCard('♛ ПОБЕДИТЕЛЬ РАУНДА', winStats, 'winner')}${awardCard('✦ MVP РАУНДА', mvp, 'mvp')}</div><details class="award-details"><summary>Статистика всех игроков · формула</summary><p>2 балла за карту принудительного добора, 3 за пропуск, 2 за каждый стрик сверх первого хода, 3 за победу в раунде. При равенстве — добор, пропуски, победа, порядок мест.</p>${awardRows.map(r => `<div>${escapeHTML(r.name)}: ${r.draws} доборов · ${r.skips} пропусков · ${r.score} б.</div>`).join('')}</details>` : '';
+    $('roundEndText').innerHTML = `${awardMarkup}${reveal ? `<div class="round-reveal-list">${reveal}</div>` : ''}${finalResults}${state.phase === 'roundEnd' ? `<p class="auto-round-note">Новый раунд начнётся, когда все оставшиеся игроки нажмут «Готово».</p><p class="ready-counter">ГОТОВЫ: ${state.readyCount || 0} / ${state.readyTotal || 0}</p>` : ''}`;
     $('nextRoundBtn').classList.toggle('hidden', state.phase !== 'roundEnd' || state.readyTotal === 0 || (!state.canNextRound && !state.isReadyNextRound));
     $('nextRoundBtn').disabled = Boolean(state.isReadyNextRound);
     $('nextRoundBtn').innerHTML = state.isReadyNextRound ? 'ГОТОВО ✓ <span>ОЖИДАЕМ ОСТАЛЬНЫХ</span>' : 'ГОТОВО <span>→</span>' ;
@@ -1024,7 +1030,7 @@ function showStatsView(which) {
 }
 function renderStats() {
   if (!statsData) return; const m = statsData.me || {};
-  $('myStats').innerHTML = `<div class="profile-stat featured"><b>${m.duelRating ?? m.rating ?? 0}</b><span>рейтинг 1×1</span></div><div class="profile-stat"><b>${m.duelGames || 0}</b><span>рейтинговых дуэлей</span></div><div class="profile-stat"><b>${m.duelWins || 0}</b><span>побед 1×1</span></div><div class="profile-stat"><b>${m.gamesPlayed || 0}</b><span>всего партий</span></div>`;
+  $('myStats').innerHTML = `<div class="profile-stat featured"><b>${m.duelRating ?? m.rating ?? 0}</b><span>рейтинг 1×1</span></div><div class="profile-stat"><b>${m.duelGames || 0}</b><span>рейтинговых дуэлей</span></div><div class="profile-stat"><b>${m.duelWins || 0}</b><span>побед 1×1</span></div><div class="profile-stat"><b>${m.gamesPlayed || 0}</b><span>всего партий</span></div><div class="profile-stat"><b>${profile.mvpRounds || 0}</b><span>MVP раундов</span></div>`;
   const board = statsData.duelLeaderboard || statsData.leaderboard || [];
   $('duelLeaderboard').innerHTML = board.length ? board.map((p,i) => `<div class="stats-row ranking-row ${p.profileId === m.profileId ? 'is-me' : ''}"><b class="rank-num">${i+1}</b><span class="ranking-avatar">${p.photoUrl ? `<img src="${escapeHTML(p.photoUrl)}" alt="">` : escapeHTML((p.name || 'И').slice(0,1).toUpperCase())}</span><span class="ranking-player"><b>${escapeHTML(p.name)}</b><small>${p.duelWins || 0} побед · ${p.duelGames || 0} дуэлей</small></span><strong>${Number(p.duelRating ?? p.rating ?? 0)}</strong></div>`).join('') : '<div class="empty-stats">Мировой рейтинг появится после первых завершённых дуэлей 1×1.</div>';
   const elements = statsData.elementLeaderboard || [];

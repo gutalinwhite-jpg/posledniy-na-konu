@@ -2113,3 +2113,18 @@ body[data-theme="stage"] .felt-table,
 @keyframes medalReveal{from{opacity:0;transform:translateY(12px) scale(.55) rotate(-18deg)}to{opacity:1;transform:translateY(0) scale(1) rotate(0)}}
 @media(max-width:600px){.achievement-toast{top:12px;padding:9px 12px}.achievement-toast img{width:54px;height:54px}.achievement-toast b{font-size:16px}.medal-mini img{width:28px;height:28px}}
 @media(prefers-reduced-motion:reduce){.achievement-toast.achievement-in,.achievement-toast.achievement-out,.intro-medal-strip img{animation:none!important;opacity:1;transform:translateX(-50%)}}
+
+/* Round awards: scrollable results, persistent ready action */
+.felt-table:has(>.round-end:not(.hidden)){height:clamp(460px,65vh,740px);border-radius:24px}
+.felt-table>.round-end{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:18px;overflow:hidden}
+#roundEndText{overflow:auto;min-height:0;flex:1;scrollbar-width:thin;padding:2px 4px 12px}
+#roundEndPanel .round-countdown{flex:none;margin:0;font-size:12px}
+#roundEndPanel #nextRoundBtn{flex:none;min-height:46px;font-size:13px;width:100%;margin:0;background:linear-gradient(110deg,#c8e88a,#e7d28f);color:#182017;border:1px solid #f7e6ac;box-shadow:0 0 20px #d5df8b35}
+.round-awards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0}
+.award-card{display:flex;flex-direction:column;gap:5px;text-align:left;padding:14px;border:1px solid #d5b66d80;border-radius:12px;background:linear-gradient(135deg,#59472a66,#111b24);color:#f2e7c7}
+.award-card.mvp{border-color:#9c85d9aa;background:linear-gradient(135deg,#44376288,#111b24)}
+.award-card small,.award-card span,.award-details{font-size:11px;color:#c5c6d5}
+.award-card b{font-size:20px;overflow-wrap:anywhere}.award-card strong{color:#e6cf8c;font-size:12px}
+.award-details{text-align:left;padding:8px;border:1px solid #ffffff20;border-radius:8px;margin:8px 0}.award-details summary{cursor:pointer;color:#e5d6a5}.award-details div{padding:4px}
+.intro-element-label b{font-size:21px;vertical-align:middle;text-shadow:0 0 12px var(--intro-element-color)}
+@media(max-width:600px){.round-awards{grid-template-columns:1fr}.felt-table>.round-end{padding:10px}.award-card{padding:9px}.award-card b{font-size:16px}}
