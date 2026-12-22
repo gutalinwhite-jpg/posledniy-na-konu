@@ -434,7 +434,7 @@ function finalizePerformance(room, winner) {
     const m = roundMetrics(room, p);
     // Reward pressure and tempo separately from economical card management.
     // Scores are internal only; public results contain qualitative labels.
-    return {p, m, strategy: m.damage + Math.max(0, m.maxStreak - 1) * 3 + Math.max(0, m.combo - 1) * 2,
+    return {p, m, damage: m.damage, strategy: m.damage + Math.max(0, m.maxStreak - 1) * 3 + Math.max(0, m.combo - 1) * 2,
       tactics: m.pairs * 3 + m.triples * 3 + m.shed + m.retainedJacks * 3 + m.activeLeft * 2};
   });
   const mvp = room.roundAwards?.mvpId;
@@ -443,6 +443,13 @@ function finalizePerformance(room, winner) {
   const old = {...records};
   for (const r of eligible) for (const k of ['strategy','tactics']) records[k] = Math.max(records[k] || 0, r[k]);
   const summary = [];
+  const normalized = key => {
+    const max = Math.max(0, ...rows.map(x => x[key]));
+    return r => max > 0 ? (r[key] / max) * 100 : 0;
+  };
+  const normStrategy = normalized('strategy');
+  const normTactics = normalized('tactics');
+  const normDamage = normalized('damage');
   for (const r of rows) {
     const label = k => {
       if (eligible.includes(r) && r[k] > 0 && r[k] >= (old[k] || 0) && r[k] === records[k]) return 'world';
@@ -451,13 +458,20 @@ function finalizePerformance(room, winner) {
       const avg = others.reduce((a,b) => a+b,0)/others.length;
       return r[k] > avg ? 'better' : r[k] < avg ? 'worse' : 'average';
     };
-    const result = {damage: r.p.id === mvp ? r.m.damage : 0, strategy: label('strategy'), tactics: label('tactics'), result: r.p.id === mvp ? 'MVP' : r.p.id === winner.id ? 'Победа' : null};
+    // Overall round result balances the three categories instead of letting raw damage dominate.
+    const overallScore = normStrategy(r) + normTactics(r) + normDamage(r);
+    const otherScores = rows.filter(x => x !== r).map(x => normStrategy(x) + normTactics(x) + normDamage(x));
+    const overallAverage = otherScores.length ? otherScores.reduce((a,b) => a+b,0) / otherScores.length : overallScore;
+    const result = {damage: r.m.damage, strategy: label('strategy'), tactics: label('tactics'),
+      overall: overallScore > overallAverage ? 'better' : overallScore < overallAverage ? 'worse' : 'average',
+      isMvp: r.p.id === mvp, isWinner: r.p.id === winner.id};
     summary.push({playerId:r.p.id, ...result});
     r.p.lastPerformance = result;
     const profile = r.p.profileId && [...profiles.values()].find(x => x.profileId === r.p.profileId);
     if (!profile || r.p.isBot) continue;
     profile.performance ||= {damage: 0, rounds: 0};
-    profile.performance.damage += result.damage;
+    // The permanent damage counter follows the agreed MVP rule; round-end rows show everyone's damage.
+    if (r.p.id === mvp) profile.performance.damage += r.m.damage;
     profile.performance.rounds++;
     profile.performance.last = result;
   }
@@ -761,7 +775,7 @@ function viewFor(room, playerId) {
     code: room.code, phase: room.phase, hostId: room.hostId, meId: playerId, mode: room.mode || 'kubrik',
     players: room.players.map((p, index) => { const profile = p.profileId ? [...profiles.values()].find(x => x.profileId === p.profileId) : null; return { id: p.id, profileId: p.profileId || null, name: nameFor(p), username: p.username || '', photoUrl: profile ? (profile.avatarUrl || profile.photoUrl || '') : (p.photoUrl || ''), bio: profile?.bio || '', rating: profile?.rating || 0, duelRating: profile?.duelRating ?? profile?.rating ?? 0, groupRating: profile?.groupRating || 0, duelGames: profile?.duelGames || 0, groupGames: profile?.groupGames || 0, gamesPlayed: profile?.gamesPlayed || 0, wins: profile?.wins || 0, roundWins: profile?.roundWins || 0, mvpRounds: profile?.mvpRounds || 0, performance: profile?.performance || null, rankPosition: profile && profile.duelGames > 0 ? [...profiles.values()].filter(x => x.duelGames > 0).sort((a,b) => (b.duelRating ?? b.rating ?? 0)-(a.duelRating ?? a.rating ?? 0) || (b.duelWins || 0)-(a.duelWins || 0)).findIndex(x => x.profileId === profile.profileId) + 1 : null, maxStreak: profile?.maxStreak || 0, achievements: Array.isArray(profile?.achievements) ? profile.achievements : [], element: normalizeElement(profile?.element), elementSymbol: ELEMENTS[normalizeElement(profile?.element)].symbol, streakStyle: ratingColor(Number(profile?.duelRating ?? profile?.rating ?? 0)).id, ratingColorName: ratingColor(Number(profile?.duelRating ?? profile?.rating ?? 0)).name, place: room.finalResults?.find(x => x.playerId === p.id)?.place || null, ratingChange: room.finalResults?.find(x => x.playerId === p.id)?.ratingChange ?? null, colorId: p.colorId, color: playerColor(p)?.hex || null, isBot: p.isBot, points: p.points, shieldHp: Number.isFinite(p.shieldHp) ? p.shieldHp : Math.max(1, 121 - (p.points || 0)), handCount: p.hand.length, eliminated: p.eliminated, readyNextRound: Boolean(p.readyNextRound), isCurrent: room.phase === 'playing' && index === room.currentIndex, currentStreak: room.streak?.playerId === p.id && room.players[room.currentIndex]?.id === p.id ? room.streak.count : 0 }; }),
     hand: me ? me.hand.map(card => ({ ...publicCard(card), playable: Boolean(isMyTurn && (room.initialOpeningPending && room.openingPlayerId === playerId ? (!room.openingCardId || card.id === room.openingCardId || (me.hand.find(x => x.id === room.openingCardId)?.rank === card.rank) || (me.hand.find(x => x.id === room.openingCardId)?.rank === '9' && card.rank !== '9')) : (room.freeOpeningTurn || (currentTop && canPlayForPlayer(me, card, currentTop, room.activeSuit))))) })) : [], discard: room.discard.slice(-1).map(publicCard), activeSuit: room.activeSuit,
-    deckCount: room.deck.length, log: room.log.slice(-24), roundWinner: room.roundWinner, champion: room.champion, roundSummary: room.roundSummary || null, roundAwards: room.roundAwards || null, roundEndsAt: room.roundEndsAt || null,
+    deckCount: room.deck.length, log: room.log.slice(-24), roundWinner: room.roundWinner, champion: room.champion, roundSummary: room.roundSummary || null, roundAwards: room.roundAwards || null, performanceSummary: room.performanceSummary || null, roundEndsAt: room.roundEndsAt || null,
     colorOptions: [],
     roundColor: playerColor(room.players.find(p => p.id === room.roundColorPlayerId))?.hex || null,
     currentPlayer: room.players[room.currentIndex]?.id || null, streak: room.streak || null,
