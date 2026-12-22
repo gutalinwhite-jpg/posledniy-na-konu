@@ -2135,3 +2135,22 @@ body[data-theme="stage"] .felt-table,
 .performance-row .perf-better{color:#bc87ff}.performance-row .perf-average{color:#59dc8b}.performance-row .perf-worse{color:#ff7373}.performance-row .perf-world{color:#ffd45c;text-shadow:0 0 8px #e6a90055}
 
 .round-awards-banner{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0;padding:10px;border:1px solid #e8c66b55;border-radius:12px;background:linear-gradient(120deg,#e8c66b12,#ffffff06)}.round-awards-banner>div{display:grid;gap:4px}.round-awards-banner small{font-size:9px;letter-spacing:.1em;color:#d9c58d;font-weight:800}.round-awards-banner b{font-size:14px;color:#f5e6b5}@media(max-width:520px){.round-awards-banner{grid-template-columns:1fr}}
+
+/* Interactive navigation and readable round-performance badges */
+.stats-menu-tile,.stats-back,.primary-btn,.secondary-btn,.icon-btn,.text-btn{transition:transform .18s ease,box-shadow .22s ease,border-color .22s ease,filter .22s ease}
+.stats-menu-tile{position:relative;overflow:hidden;isolation:isolate;cursor:pointer}
+.stats-menu-tile:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(115deg,transparent 15%,#ffffff12 48%,transparent 78%);transform:translateX(-120%);transition:transform .5s ease}
+.stats-menu-tile:hover:before,.stats-menu-tile:focus-visible:before{transform:translateX(120%)}
+.stats-menu-tile:hover,.stats-menu-tile:focus-visible{transform:translateY(-3px);border-color:#e6cf8caa;box-shadow:0 10px 28px #0006,0 0 18px #d8c17a22;outline:none}
+.stats-menu-tile:active,.stats-back:active,.primary-btn:active,.secondary-btn:active,.icon-btn:active,.text-btn:active{transform:scale(.975)}
+.stats-tile-symbol{display:grid;place-items:center;transition:transform .28s ease,filter .28s ease}
+.stats-menu-tile:hover .stats-tile-symbol{transform:rotate(-8deg) scale(1.13);filter:drop-shadow(0 0 9px #e9d18c88)}
+.stats-menu-tile i{transition:transform .2s ease}.stats-menu-tile:hover i{transform:translateX(5px)}
+.stats-menu-tile:focus-visible,.stats-back:focus-visible,button:focus-visible{outline:2px solid #e8d18c;outline-offset:3px}
+.performance-row{gap:9px;padding:12px;background:linear-gradient(130deg,#ffffff08,#ffffff02);transition:border-color .2s ease,transform .2s ease,background .2s ease}
+.performance-row:hover{border-color:#d9c58d66;transform:translateY(-1px);background:linear-gradient(130deg,#ffffff12,#ffffff04)}
+.perf-metric{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:5px 9px;border:1px solid currentColor;border-radius:9px;background:#10182088;font-size:11px}
+.perf-metric i{font-style:normal;font-size:14px}.perf-metric strong{font-weight:750;color:#e8e5d9}.perf-metric em{font-style:normal;font-weight:850}
+.perf-damage{color:#f0c96f}.perf-worse{color:#ff7373}.perf-average{color:#59dc8b}.perf-better{color:#bc87ff}.perf-world{color:#ffd45c;text-shadow:0 0 8px #e6a90055}
+.perf-world{background:linear-gradient(120deg,#5b451b66,#17130a88);border-color:#ffd45c99;box-shadow:inset 0 0 12px #ffd45c12,0 0 12px #ffd45c18}
+@media(prefers-reduced-motion:reduce){.stats-menu-tile,.stats-back,.primary-btn,.secondary-btn,.icon-btn,.text-btn,.stats-tile-symbol,.performance-row{transition:none!important}}

@@ -924,14 +924,15 @@ function render() {
     const winnerPlayer = state.players.find(p => p.id === state.roundWinner);
     const mvpPlayer = state.players.find(p => p.id === awards?.mvpId);
     const perf = state.performanceSummary || [];
-    const labels = {worse:'Хуже остальных', average:'Средне', better:'Лучше остальных', world:'Лучший в мире'};
+    const labels = {worse:'Плохо', average:'Средне', better:'Хорошо', world:'Лучший в мире'};
+    const gradeIcon = {worse:'🔻', average:'⚖️', better:'✨', world:'👑'};
     const perfMarkup = perf.map(r => {
       const playerName = state.players.find(p => p.id === r.playerId)?.name || 'Игрок';
       const roles = [];
       if (r.isWinner || r.playerId === state.roundWinner) roles.push('ПОБЕДИТЕЛЬ РАУНДА');
       if (r.isMvp || r.playerId === awards?.mvpId) roles.push('MVP РАУНДА');
       const roleMarkup = roles.map(role => `<em class="round-role">${role}</em>`).join('');
-      return `<article class="performance-row"><b>${escapeHTML(playerName)}</b><span>Урон другим: ${Number(r.damage)||0}</span><span class="perf-${r.tactics}">Тактика: ${labels[r.tactics] || 'Средне'}</span><span class="perf-${r.strategy}">Стратегия: ${labels[r.strategy] || 'Средне'}</span><span class="perf-${r.overall}">Результат раунда: ${labels[r.overall] || 'Средне'}</span>${roleMarkup}</article>`;
+      return `<article class="performance-row"><b>${escapeHTML(playerName)}</b><span class="perf-metric perf-damage"><i>⚔️</i><strong>Урон другим</strong><em>${Number(r.damage)||0}</em></span><span class="perf-metric perf-${r.tactics}"><i>🎯</i><strong>Тактика</strong><em>${gradeIcon[r.tactics] || '⚖️'} ${labels[r.tactics] || 'Средне'}</em></span><span class="perf-metric perf-${r.strategy}"><i>🧠</i><strong>Стратегия</strong><em>${gradeIcon[r.strategy] || '⚖️'} ${labels[r.strategy] || 'Средне'}</em></span><span class="perf-metric perf-${r.overall}"><i>🏅</i><strong>Результат раунда</strong><em>${gradeIcon[r.overall] || '⚖️'} ${labels[r.overall] || 'Средне'}</em></span>${roleMarkup}</article>`;
     }).join('');
     const awardMarkup = `<div class="round-awards-banner"><div><small>ПЕРВЫМ СБРОСИЛ КАРТЫ</small><b>🏆 ${escapeHTML(winnerPlayer?.name || '—')}</b></div><div><small>MVP КРУГА</small><b>✦ ${escapeHTML(mvpPlayer?.name || '—')}</b></div></div><div class="performance-list">${perfMarkup}</div>`;
     $('roundEndText').innerHTML = `${awardMarkup}${reveal ? `<div class="round-reveal-list">${reveal}</div>` : ''}${finalResults}${state.phase === 'roundEnd' ? `<p class="auto-round-note">Новый раунд начнётся, когда все оставшиеся игроки нажмут «Готово».</p><p class="ready-counter">ГОТОВЫ: ${state.readyCount || 0} / ${state.readyTotal || 0}</p>` : ''}`;
