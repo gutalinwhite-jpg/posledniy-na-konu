@@ -2128,3 +2128,4 @@ body[data-theme="stage"] .felt-table,
 .award-details{text-align:left;padding:8px;border:1px solid #ffffff20;border-radius:8px;margin:8px 0}.award-details summary{cursor:pointer;color:#e5d6a5}.award-details div{padding:4px}
 .intro-element-label b{font-size:21px;vertical-align:middle;text-shadow:0 0 12px var(--intro-element-color)}
 @media(max-width:600px){.round-awards{grid-template-columns:1fr}.felt-table>.round-end{padding:10px}.award-card{padding:9px}.award-card b{font-size:16px}}
+.performance-list{display:grid;gap:8px;margin:12px 0}.performance-row{display:flex;flex-wrap:wrap;gap:8px 14px;padding:10px;border:1px solid #ffffff25;border-radius:10px;font-size:12px}.performance-row b{width:100%}.perf-worse{color:#ff7373}.perf-average{color:#59dc8b}.perf-better{color:#bc87ff}.perf-world{color:#ffd45c;text-shadow:0 0 8px #e6a90055}
