@@ -2129,3 +2129,9 @@ body[data-theme="stage"] .felt-table,
 .intro-element-label b{font-size:21px;vertical-align:middle;text-shadow:0 0 12px var(--intro-element-color)}
 @media(max-width:600px){.round-awards{grid-template-columns:1fr}.felt-table>.round-end{padding:10px}.award-card{padding:9px}.award-card b{font-size:16px}}
 .performance-list{display:grid;gap:8px;margin:12px 0}.performance-row{display:flex;flex-wrap:wrap;gap:8px 14px;padding:10px;border:1px solid #ffffff25;border-radius:10px;font-size:12px}.performance-row b{width:100%}.perf-worse{color:#ff7373}.perf-average{color:#59dc8b}.perf-better{color:#bc87ff}.perf-world{color:#ffd45c;text-shadow:0 0 8px #e6a90055}
+
+/* Round result roles are distinct from the qualitative performance grades. */
+.round-role{display:inline-flex;align-items:center;padding:4px 8px;border-radius:999px;border:1px solid #e8c66b88;color:#f5d477;font-style:normal;font-size:10px;font-weight:800;letter-spacing:.04em;background:#d3a82b16}
+.performance-row .perf-better{color:#bc87ff}.performance-row .perf-average{color:#59dc8b}.performance-row .perf-worse{color:#ff7373}.performance-row .perf-world{color:#ffd45c;text-shadow:0 0 8px #e6a90055}
+
+.round-awards-banner{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0;padding:10px;border:1px solid #e8c66b55;border-radius:12px;background:linear-gradient(120deg,#e8c66b12,#ffffff06)}.round-awards-banner>div{display:grid;gap:4px}.round-awards-banner small{font-size:9px;letter-spacing:.1em;color:#d9c58d;font-weight:800}.round-awards-banner b{font-size:14px;color:#f5e6b5}@media(max-width:520px){.round-awards-banner{grid-template-columns:1fr}}
