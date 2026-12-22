@@ -442,9 +442,8 @@ function finalizePerformance(room, winner) {
   const eligible = rows.filter(r => r.p.id === winner.id || r.p.id === mvp);
   const old = {...records};
   for (const r of eligible) for (const k of ['strategy','tactics']) records[k] = Math.max(records[k] || 0, r[k]);
+  const summary = [];
   for (const r of rows) {
-    const profile = r.p.profileId && [...profiles.values()].find(x => x.profileId === r.p.profileId);
-    if (!profile || r.p.isBot) continue;
     const label = k => {
       if (eligible.includes(r) && r[k] > 0 && r[k] >= (old[k] || 0) && r[k] === records[k]) return 'world';
       const others = rows.filter(x => x !== r).map(x => x[k]);
@@ -452,14 +451,17 @@ function finalizePerformance(room, winner) {
       const avg = others.reduce((a,b) => a+b,0)/others.length;
       return r[k] > avg ? 'better' : r[k] < avg ? 'worse' : 'average';
     };
-    const result = {damage: r.p.id === mvp ? r.m.damage : 0, strategy: label('strategy'), tactics: label('tactics'), result: r.p.id === mvp ? 'MVP' : r.p.id === winner.id ? 'Победа' : 'Участие'};
+    const result = {damage: r.p.id === mvp ? r.m.damage : 0, strategy: label('strategy'), tactics: label('tactics'), result: r.p.id === mvp ? 'MVP' : r.p.id === winner.id ? 'Победа' : null};
+    summary.push({playerId:r.p.id, ...result});
+    r.p.lastPerformance = result;
+    const profile = r.p.profileId && [...profiles.values()].find(x => x.profileId === r.p.profileId);
+    if (!profile || r.p.isBot) continue;
     profile.performance ||= {damage: 0, rounds: 0};
     profile.performance.damage += result.damage;
     profile.performance.rounds++;
     profile.performance.last = result;
-    r.p.lastPerformance = result;
   }
-  room.performanceSummary = rows.map(r => ({playerId:r.p.id, ...(r.p.lastPerformance || {})}));
+  room.performanceSummary = summary;
 }
 function finishRound(room, winner, finalJacks) {
   makeRoundAwards(room, winner);
