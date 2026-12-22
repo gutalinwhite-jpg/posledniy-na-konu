@@ -88,3 +88,9 @@
 - Исправлена передача итоговой сводки производительности от сервера клиенту.
 - Удалены дубли рейтинга, партий, побед, MVP и урона из окна профиля. Профиль оставлен для имени, аватара, описания, стихии и медалей; постоянные показатели находятся в разделе «Статистика».
 - Накопленный урон в статистике продолжает засчитываться по согласованному правилу MVP; в итогах раунда показывается урон каждого игрока.
+
+## v51 — historical world records and overall result priority
+- World-best grades now compare each hidden category score against the persisted all-time record, not only the current table leader.
+- Added persisted all-time records for damage and overall match performance, alongside tactics and strategy.
+- Overall match score combines tactics, strategy and damage with explicit bonuses for round victory and MVP. This prevents a round winner/MVP from being ranked below another player solely because of raw category totals.
+- Winner/MVP eligibility remains required to receive the world-best label; other players receive qualitative comparison grades.

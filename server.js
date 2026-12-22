@@ -102,7 +102,7 @@ function evaluateAchievements(profile, room, place, mode) {
 
 const rooms = new Map();
 const profiles = new Map();
-const globalPerformance = {records: {strategy: 0, tactics: 0}};
+const globalPerformance = {records: {damage: 0, strategy: 0, tactics: 0, overall: 0}};
 const matchHistory = [];
 
 function id() { return crypto.randomBytes(8).toString('hex'); }
@@ -432,45 +432,60 @@ function makeRoundAwards(room, winner) {
 function finalizePerformance(room, winner) {
   const rows = room.players.filter(p => p.activeThisRound).map(p => {
     const m = roundMetrics(room, p);
-    // Reward pressure and tempo separately from economical card management.
-    // Scores are internal only; public results contain qualitative labels.
-    return {p, m, damage: m.damage, strategy: m.damage + Math.max(0, m.maxStreak - 1) * 3 + Math.max(0, m.combo - 1) * 2,
+    // Hidden category scores: damage, strategic pressure/tempo, tactical card economy.
+    return {p, m, damage: m.damage,
+      strategy: m.damage + Math.max(0, m.maxStreak - 1) * 3 + Math.max(0, m.combo - 1) * 2,
       tactics: m.pairs * 3 + m.triples * 3 + m.shed + m.retainedJacks * 3 + m.activeLeft * 2};
   });
   const mvp = room.roundAwards?.mvpId;
-  const records = (globalPerformance.records ||= {strategy: 0, tactics: 0});
-  const eligible = rows.filter(r => r.p.id === winner.id || r.p.id === mvp);
-  const old = {...records};
-  for (const r of eligible) for (const k of ['strategy','tactics']) records[k] = Math.max(records[k] || 0, r[k]);
+  const records = (globalPerformance.records ||= {});
+  for (const key of ['damage', 'strategy', 'tactics', 'overall']) records[key] = Number(records[key]) || 0;
+  const eligible = r => r.p.id === winner.id || r.p.id === mvp;
   const summary = [];
-  const normalized = key => {
-    const max = Math.max(0, ...rows.map(x => x[key]));
-    return r => max > 0 ? (r[key] / max) * 100 : 0;
+  const maxFor = key => Math.max(0, ...rows.map(x => x[key]));
+  const grade = (r, key) => {
+    const value = Number(r[key]) || 0;
+    const historicalBest = records[key];
+    // World class means an all-time record, not merely the best result at this table.
+    // Only the round winner or MVP may claim a world-record badge.
+    if (eligible(r) && value > 0 && value >= historicalBest) {
+      records[key] = Math.max(historicalBest, value);
+      return 'world';
+    }
+    const others = rows.filter(x => x !== r).map(x => Number(x[key]) || 0);
+    if (!others.length) return 'average';
+    const avg = others.reduce((a,b) => a+b,0) / others.length;
+    return value > avg ? 'better' : value < avg ? 'worse' : 'average';
   };
-  const normStrategy = normalized('strategy');
-  const normTactics = normalized('tactics');
-  const normDamage = normalized('damage');
+  // Match result combines all three disciplines and explicitly rewards winning
+  // and MVP, so a player who won and became MVP cannot be ranked below a rival
+  // solely because that rival accumulated more raw category points.
   for (const r of rows) {
-    const label = k => {
-      if (eligible.includes(r) && r[k] > 0 && r[k] >= (old[k] || 0) && r[k] === records[k]) return 'world';
-      const others = rows.filter(x => x !== r).map(x => x[k]);
-      if (!others.length) return 'average';
-      const avg = others.reduce((a,b) => a+b,0)/others.length;
-      return r[k] > avg ? 'better' : r[k] < avg ? 'worse' : 'average';
-    };
-    // Overall round result balances the three categories instead of letting raw damage dominate.
-    const overallScore = normStrategy(r) + normTactics(r) + normDamage(r);
-    const otherScores = rows.filter(x => x !== r).map(x => normStrategy(x) + normTactics(x) + normDamage(x));
-    const overallAverage = otherScores.length ? otherScores.reduce((a,b) => a+b,0) / otherScores.length : overallScore;
-    const result = {damage: r.m.damage, strategy: label('strategy'), tactics: label('tactics'),
-      overall: overallScore > overallAverage ? 'better' : overallScore < overallAverage ? 'worse' : 'average',
-      isMvp: r.p.id === mvp, isWinner: r.p.id === winner.id};
+    r.overallScore = r.strategy + r.tactics + r.damage
+      + (r.p.id === winner.id ? 25 : 0)
+      + (r.p.id === mvp ? 25 : 0);
+  }
+  const overallAverageFor = r => {
+    const others = rows.filter(x => x !== r).map(x => x.overallScore);
+    return others.length ? others.reduce((a,b) => a+b,0) / others.length : r.overallScore;
+  };
+  for (const r of rows) {
+    const overallHistoricalBest = records.overall;
+    let overall;
+    if (eligible(r) && r.overallScore > 0 && r.overallScore >= overallHistoricalBest) {
+      records.overall = Math.max(overallHistoricalBest, r.overallScore);
+      overall = 'world';
+    } else {
+      const avg = overallAverageFor(r);
+      overall = r.overallScore > avg ? 'better' : r.overallScore < avg ? 'worse' : 'average';
+    }
+    const result = {damage: r.m.damage, strategy: grade(r,'strategy'), tactics: grade(r,'tactics'),
+      overall, isMvp: r.p.id === mvp, isWinner: r.p.id === winner.id};
     summary.push({playerId:r.p.id, ...result});
     r.p.lastPerformance = result;
     const profile = r.p.profileId && [...profiles.values()].find(x => x.profileId === r.p.profileId);
     if (!profile || r.p.isBot) continue;
     profile.performance ||= {damage: 0, rounds: 0};
-    // The permanent damage counter follows the agreed MVP rule; round-end rows show everyone's damage.
     if (r.p.id === mvp) profile.performance.damage += r.m.damage;
     profile.performance.rounds++;
     profile.performance.last = result;
