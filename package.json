@@ -1,12 +1,12 @@
 {
   "name": "posledniy-na-konu",
-  "version": "3.7.0",
+  "version": "3.8.0",
   "private": true,
   "description": "Bridge Icon — achievements, collectible medals and animated unlock notifications",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node --check public/app.js"
+    "check": "node --check server.js && node --check public/app.js && node --check public/tutorial.js"
   },
   "engines": {
     "node": ">=18"
