@@ -880,9 +880,27 @@ function botTurn(room) {
   let top = topCard(room);
   let chosen = room.initialOpeningPending && room.openingPlayerId === p.id ? (room.openingCardId ? p.hand.find(c => String(c.id) === String(room.openingCardId)) : chooseBotCard(room, p, top)) : (room.freeOpeningTurn && room.players[room.currentIndex]?.id === p.id ? chooseBotCard(room, p, top) : chooseBotCard(room, p, top));
   if (room.pendingSevenFinisherId) {
-    while (!chosen) { const extra = drawOne(room, p); if (!extra) break; top = topCard(room); chosen = p.hand.find(c => canPlayForPlayer(p, c, top, room.activeSuit)); }
-    if (chosen) room.hasDrawnThisTurn = false;
-    else { const finisher = room.players.find(x => x.id === room.pendingSevenFinisherId); room.pendingSevenFinisherId = null; if (finisher) finishRound(room, finisher, 0); broadcast(room); return; }
+    // Standard seven rule: the next player may draw at least one card before
+    // covering the seven, even when a legal cover is already in their hand.
+    // If they still cannot cover it after that draw, keep drawing until they can.
+    let drew = false;
+    do {
+      const extra = drawOne(room, p);
+      if (!extra) break;
+      drew = true;
+      top = topCard(room);
+      chosen = p.hand.find(c => canPlayForPlayer(p, c, top, room.activeSuit));
+    } while (!chosen);
+    if (chosen) {
+      room.hasDrawnThisTurn = false;
+      if (drew) log(room, `${nameFor(p)} добирает карту перед закрытием семёрки и затем перекрывает её.`);
+    } else {
+      const finisher = room.players.find(x => x.id === room.pendingSevenFinisherId);
+      room.pendingSevenFinisherId = null;
+      if (finisher) finishRound(room, finisher, 0);
+      broadcast(room);
+      return;
+    }
   }
 
   // Если подходящей карты нет, добор обязателен. Бот не имеет права сразу передать ход.
@@ -922,6 +940,13 @@ function botTurn(room) {
     broadcast(room); scheduleBot(room); return;
   }
   let ids = [chosen.id];
+  // На самом первом ходе бот обязан положить именно выбранную сервером
+  // старшую бубну. Не подменяем её валетом другой масти из-за логики бота.
+  const botOpeningMove = Boolean(room.initialOpeningPending && room.openingPlayerId === p.id && room.openingCardId);
+  if (botOpeningMove) {
+    ids = [room.openingCardId];
+    chosen = p.hand.find(c => String(c.id) === String(room.openingCardId));
+  }
   // Через любую девятку можно провести карту любой масти.
   if (chosen.rank === '9') {
     const conducted = p.hand.filter(c => c.id !== chosen.id && c.rank !== '9').sort((a,b) => (a.rank === chosen.rank ? -1 : 0) - (b.rank === chosen.rank ? -1 : 0))[0];
@@ -1042,16 +1067,17 @@ io.on('connection', socket => {
     if (room.hasDrawnThisTurn) return socket.emit('errorMessage', 'В этот ход вы уже брали карту.');
     let drawn = 0, card = null;
     if (room.pendingSevenFinisherId) {
-      while (true) {
-        const top = topCard(room);
-        if (p.hand.some(c => canPlayForPlayer(p, c, top, room.activeSuit))) break;
-        card = drawOne(room, p); if (!card) break; drawn++;
-      }
+      // Разрешён минимум один добор даже при наличии карты для перекрытия.
+      // Если после добора закрывающей карты всё ещё нет — добираем дальше.
+      do {
+        card = drawOne(room, p);
+        if (!card) break;
+        drawn++;
+      } while (!p.hand.some(c => canPlayForPlayer(p, c, topCard(room), room.activeSuit)));
       const canCloseSeven = p.hand.some(c => canPlayForPlayer(p, c, topCard(room), room.activeSuit));
-      if (!drawn && canCloseSeven) return socket.emit('errorMessage', 'У вас уже есть карта, которой можно закрыть семёрку.');
       if (!canCloseSeven) { const finisher = room.players.find(x => x.id === room.pendingSevenFinisherId); room.pendingSevenFinisherId = null; if (finisher) finishRound(room, finisher, 0); broadcast(room); return; }
       room.hasDrawnThisTurn = false;
-      log(room, `${nameFor(p)} добирает ${drawn} карт${drawn === 1 ? 'у' : 'ы'} до появления карты для закрытия семёрки.`);
+      log(room, `${nameFor(p)} добирает ${drawn} карт${drawn === 1 ? 'у' : 'ы'} перед закрытием семёрки.`);
     } else {
       card = drawOne(room, p); if (!card) return socket.emit('errorMessage', 'В колоде пока нет карт для добора.');
       room.hasDrawnThisTurn = true; drawn = 1; log(room, `${nameFor(p)} берёт 1 карту из колоды. В колоде осталось ${room.deck.length}.`);
