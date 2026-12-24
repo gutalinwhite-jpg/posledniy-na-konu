@@ -10,7 +10,14 @@ const socket = io({ transports: ['websocket', 'polling'], upgrade: true, remembe
 let appConfig = { botUsername: '', webAppUrl: '' };
 fetch('/api/config').then(r => r.json()).then(c => { appConfig = c; });
 const $ = id => document.getElementById(id);
-let state = null, previousState = null, playerId = null, selected = [], selectedSuit = null, lastHandRenderKey = '', lastLogMarkup = '', toastTimer, statsData = null, lastStreak = null, streakTimer = null, newlyDrawnCardIds = new Set(), myProfile = null, uploadedAvatar = '', introTimer = null, selectedProfileId = null, tableLedTimer = null, tableChatTimer = null;
+let state = null, previousState = null, playerId = null, selected = [], selectedSuit = null, lastHandRenderKey = '', lastLogMarkup = '', toastTimer, statsData = null, lastStreak = null, streakTimer = null, newlyDrawnCardIds = new Set(), myProfile = null, uploadedAvatar = '', introTimer = null, selectedProfileId = null, tableLedTimer = null, tableChatTimer = null, lastPlayersMarkup = '', lastSeatsMarkup = '', lastDiscardMarkup = '', lastPlayerColorMarkup = '', lastLastMoveMarkup = '';
+
+
+// Pause decorative motion while the app is backgrounded to save battery and CPU.
+document.addEventListener('visibilitychange', () => {
+  document.documentElement.classList.toggle('page-hidden', document.hidden);
+});
+document.documentElement.classList.toggle('page-hidden', document.hidden);
 
 /* ========== Звуковые эффекты (Web Audio API, без внешних файлов) ========== */
 const SFX = (() => {
@@ -749,9 +756,10 @@ function showMatchIntro(s) {
   clearTimeout(introTimer);
   overlay.classList.remove('hidden'); overlay.classList.remove('intro-out'); void overlay.offsetWidth; overlay.classList.add('intro-in');
   let index = 0;
+  const championElement = s.championElement || s.seasonChampionElement || null;
   function closeIntro() {
     overlay.classList.add('intro-out');
-    introTimer = setTimeout(() => { overlay.classList.add('hidden'); overlay.classList.remove('intro-in', 'intro-out'); }, 650);
+    introTimer = setTimeout(() => { overlay.classList.add('hidden'); overlay.classList.remove('intro-in', 'intro-out'); }, 600);
   }
   function introduceNext() {
     if (index >= players.length) return closeIntro();
@@ -761,28 +769,22 @@ function showMatchIntro(s) {
       : `<span>${player.isBot ? '◈' : escapeHTML((player.name || 'И').slice(0,1).toUpperCase())}</span>`;
     const element = ['fire','water','earth','air'].includes(player.element) ? player.element : 'fire';
     const elementMeta = { fire: ['🔥','ОГОНЬ','#ff7138'], water: ['🌊','ВОДА','#55baff'], earth: ['🪨','ЗЕМЛЯ','#a8c46a'], air: ['🌪️','ВОЗДУХ','#d8eaff'] }[element];
-    list.innerHTML = `<article class="intro-sequence-card avatar-phase element-${element}"><div class="intro-element-aura" aria-hidden="true"><i></i><i></i><i></i><b>${elementMeta[0]}</b></div><div class="intro-element-label"><b>${escapeHTML(player.elementSymbol || 'ᚲ')}</b> ${elementMeta[1]}</div><div class="intro-avatar">${avatar}</div><div class="intro-sequence-copy" aria-live="polite"></div></article>`;
-    const card = list.firstElementChild;
-    const copy = card.querySelector('.intro-sequence-copy');
+    const isChampionFaction = Boolean(championElement && element === championElement);
+    const medals = Array.isArray(player.achievements) ? player.achievements : [];
+    const medalStrip = medals.length
+      ? `<div class="intro-medal-strip">${medals.slice(0, 4).map(m => `<img src="/medal-${encodeURIComponent(m.icon || m.id)}.svg" alt="${escapeHTML(m.title)}" title="${escapeHTML(m.title)} — ${escapeHTML(m.description || '')}">`).join('')}${medals.length > 4 ? `<span>+${medals.length - 4}</span>` : ''}</div>`
+      : '<div class="intro-no-medals">Медали пока не получены</div>';
+    const championMark = isChampionFaction ? '<div class="intro-champion-mark">♛ ЧЕМПИОНСКАЯ СТИХИЯ</div>' : '';
+    list.innerHTML = `<article class="intro-sequence-card profile-phase element-${element}"><div class="intro-element-aura" aria-hidden="true"><i></i><i></i><i></i><b>${elementMeta[0]}</b></div><div class="intro-element-label"><b>${escapeHTML(player.elementSymbol || 'ᚲ')}</b> ${elementMeta[1]}</div><div class="intro-avatar">${avatar}</div><div class="intro-sequence-copy"><div class="intro-profile-copy"><b>${escapeHTML(player.name || 'Игрок')}</b>${championMark}<p>${escapeHTML(player.bio || 'Без описания')}</p><p>✦ MVP раундов: ${Number(player.mvpRounds) || 0}</p>${medalStrip}<div class="intro-player-stats"><div><b>${player.rankPosition ? '#' + Number(player.rankPosition) : '—'}</b><span>МИРОВОЕ МЕСТО</span></div><div><b>${Number(player.duelRating ?? player.rating) || 0}</b><span>РЕЙТИНГ 1×1</span></div><div><b>${Number(player.mvpRounds) || 0}</b><span>MVP</span></div></div></div></div></article>`;
     overlay.dataset.element = element;
     overlay.style.setProperty('--intro-element-color', elementMeta[2]);
+    const card = list.firstElementChild;
     card.style.setProperty('--player-color', elementMeta[2]);
     SFX.play('introAvatar');
-    introTimer = setTimeout(() => {
-      card.classList.replace('avatar-phase', 'profile-phase');
-      const medals = Array.isArray(player.achievements) ? player.achievements : [];
-      const medalStrip = medals.length ? `<div class="intro-medal-strip">${medals.slice(0, 4).map(m => `<img src="/medal-${encodeURIComponent(m.icon || m.id)}.svg" alt="${escapeHTML(m.title)}" title="${escapeHTML(m.title)} — ${escapeHTML(m.description || '')}">`).join('')}${medals.length > 4 ? `<span>+${medals.length - 4}</span>` : ''}</div>` : '<div class="intro-no-medals">Медали пока не получены</div>';
-      copy.innerHTML = `<div class="intro-profile-copy"><b>${escapeHTML(player.name || 'Игрок')}</b><p>${escapeHTML(player.bio || 'Без описания')}</p><p>✦ MVP раундов: ${Number(player.mvpRounds) || 0}</p>${medalStrip}</div>`;
-      copy.classList.remove('intro-copy-in'); void copy.offsetWidth; copy.classList.add('intro-copy-in');
-      SFX.play('introProfile');
-      introTimer = setTimeout(() => {
-        card.classList.replace('profile-phase', 'stats-phase');
-        copy.innerHTML = `<div class="intro-player-stats"><div><b>${player.rankPosition ? "#" + Number(player.rankPosition) : "—"}</b><span>МИРОВОЕ МЕСТО</span></div><div><b>${Number(player.duelRating ?? player.rating) || 0}</b><span>РЕЙТИНГ 1×1</span></div><div><b>${Number(player.mvpRounds) || 0}</b><span>MVP</span></div></div>`;
-        copy.classList.remove('intro-copy-in'); void copy.offsetWidth; copy.classList.add('intro-copy-in');
-        SFX.play('introStats');
-        introTimer = setTimeout(() => { index++; introduceNext(); }, 900);
-      }, 850);
-    }, 350);
+    const copy = card.querySelector('.intro-sequence-copy');
+    copy.classList.remove('intro-copy-in'); void copy.offsetWidth; copy.classList.add('intro-copy-in');
+    // Полный экран участника остаётся достаточно долго, чтобы спокойно прочитать профиль и показатели.
+    introTimer = setTimeout(() => { index++; introduceNext(); }, 5200);
   }
   if (players.length) introduceNext();
   else closeIntro();
@@ -846,7 +848,8 @@ function render() {
   $('roomCodeLabel').textContent = state.code; $('playerCount').textContent = `${state.players.length}/${state.mode === 'duel' ? 2 : 8}`; $('deckLabel').textContent = `В КОЛОДЕ ${state.deckCount}`;
   $('lobbyControls').classList.toggle('hidden', state.phase !== 'lobby'); $('startBtn').disabled = state.players.length < 2; $('addBotBtn').disabled = state.players.length >= (state.mode === 'duel' ? 2 : 8); $('modeNote').textContent = state.mode === 'duel' ? 'Дуэль · строго 1 на 1.' : 'Общий кубрик · от 2 до 8 игроков.'; 
   const me = state.players.find(p => p.id === state.meId);
-  $('playerColorOptions').innerHTML = `<span class="rating-color-chip" style="--rating-color:${escapeHTML(me?.color || '#42e58b')}">${escapeHTML(me?.ratingColorName || 'Зелёный')} · ${Number(me?.duelRating ?? me?.rating ?? 0)} рейтинга</span>`;
+  const playerColorMarkup = `<span class="rating-color-chip" style="--rating-color:${escapeHTML(me?.color || '#42e58b')}">${escapeHTML(me?.ratingColorName || 'Зелёный')} · ${Number(me?.duelRating ?? me?.rating ?? 0)} рейтинга</span>`;
+  if (playerColorMarkup !== lastPlayerColorMarkup) { $('playerColorOptions').innerHTML = playerColorMarkup; lastPlayerColorMarkup = playerColorMarkup; }
   const playerMarkup = p => {
     const avatar = p.photoUrl ? `<img src="${escapeHTML(p.photoUrl)}" alt="">` : (p.isBot ? '◈' : escapeHTML(p.name.slice(0,1).toUpperCase()));
     const streak = p.currentStreak >= 2 ? `<span class="player-streak streak-level-${Math.min(p.currentStreak, 10)} streak-color-${['green','blue','purple','orange','cyan','gold'].includes(p.streakStyle) ? p.streakStyle : 'green'} element-${p.element || 'fire'}" style="--streak-power:${Math.min(10,p.currentStreak)}">${({fire:'🔥',water:'💧',earth:'🪨',air:'🌪️'})[p.element || 'fire']} ×${p.currentStreak}</span>` : '';
@@ -855,16 +858,18 @@ function render() {
     const backs = state.phase === 'playing' && p.id !== state.meId && !p.eliminated ? `<div class="opponent-hand" aria-label="${p.handCount} карт на руке">${Array.from({length:Math.min(p.handCount,7)},(_,i)=>`<span class="mini-back" style="--back-index:${i}"><i>♠</i></span>`).join('')}<b>${p.handCount}</b></div>` : '';
     return { avatar, streak, gained, backs };
   };
-  $('playersList').innerHTML = state.players.map(p => {
+  const playersMarkup = state.players.map(p => {
     const v = playerMarkup(p);
     return `<div class="player-row element-${p.element || 'fire'} ${p.isCurrent ? 'current' : ''} ${p.eliminated ? 'out' : ''} ${v.gained ? 'cards-gained' : ''}" style="--player-color:${escapeHTML(p.color || '#87ffd0')}"><div class="shield-avatar-wrap shield-stage-${Math.min(6,Math.floor((121-Math.max(0,p.shieldHp ?? 121))/20))}" style="--shield-color:${escapeHTML(p.color || '#87ffd0')};--shield-hp:${Math.max(0, p.shieldHp ?? 121)}"><button class="player-avatar profile-click" data-profile-id="${p.profileId || ''}">${v.avatar}</button><span class="shield-ring"></span><small class="shield-hp-label">${Math.max(0,p.shieldHp ?? 121)} HP</small></div><div class="player-main"><div class="player-name">${p.elementSymbol || "ᚲ"} ${escapeHTML(p.name)} ${p.id === state.meId ? '<small>(ты)</small>' : ''} ${v.streak}</div><div class="player-meta">${p.eliminated ? 'ВЫБЫЛ' : p.isBot ? 'КОМПЬЮТЕР' : state.phase === 'roundEnd' ? (p.readyNextRound ? 'ГОТОВ К РАУНДУ' : 'ОЖИДАЕТ') : p.isCurrent ? 'ХОДИТ СЕЙЧАС' : `${p.handCount} карт`} · макс. стрик ${p.maxStreak || 0}</div></div>${v.backs}<div class="player-score">${p.points} оч.</div></div>`;
   }).join('');
+  if (playersMarkup !== lastPlayersMarkup) { $('playersList').innerHTML = playersMarkup; lastPlayersMarkup = playersMarkup; }
   const opponents = state.players.filter(p => p.id !== state.meId && !p.eliminated);
   const seatClasses = ['seat-top-left','seat-top','seat-top-right','seat-right','seat-bottom-right','seat-bottom-left','seat-left'];
-  $('tableSeats').innerHTML = !['roundEnd','finished'].includes(state.phase) ? opponents.map((p,i) => {
+  const seatsMarkup = !['roundEnd','finished'].includes(state.phase) ? opponents.map((p,i) => {
     const v = playerMarkup(p);
     return `<div class="table-seat element-${p.element || 'fire'} ${seatClasses[i % seatClasses.length]} ${p.isCurrent ? 'seat-active' : ''} ${v.gained ? 'seat-gained' : ''}" style="--player-color:${escapeHTML(p.color || '#87ffd0')}" data-player-id="${p.id}" data-profile-id="${p.profileId || ''}"><div class="shield-avatar-wrap seat-shield shield-stage-${Math.min(6,Math.floor((121-Math.max(0,p.shieldHp ?? 121))/20))}" style="--shield-color:${escapeHTML(p.color || '#87ffd0')};--shield-hp:${Math.max(0,p.shieldHp ?? 121)}"><button class="seat-avatar profile-click" data-profile-id="${p.profileId || ''}">${v.avatar}</button><span class="shield-ring"></span><small class="seat-shield-hp">${Math.max(0,p.shieldHp ?? 121)} HP</small></div><div class="seat-details"><b>${p.elementSymbol || "ᚲ"} ${escapeHTML(p.name)}</b><small>${p.isBot ? 'БОТ' : 'ИГРОК'}${state.phase === 'roundEnd' && !p.eliminated ? (p.readyNextRound ? ' · ГОТОВ' : ' · ОЖИДАЕТ') : p.isCurrent ? ' · ХОДИТ' : ''}</small><strong class="seat-score">${p.points || 0} оч.</strong><div class="seat-cards" aria-label="${p.handCount} карт">${Array.from({length:Math.min(p.handCount,7)},(_,n)=>`<i style="--back-index:${n}">♠</i>`).join('')}<strong>${p.handCount}</strong></div></div></div>`;
   }).join('') : '';
+  if (seatsMarkup !== lastSeatsMarkup) { $('tableSeats').innerHTML = seatsMarkup; lastSeatsMarkup = seatsMarkup; }
 
   document.body.classList.toggle('in-game', state.phase === 'playing');
   const winnerAura = state.roundColor && ['roundEnd', 'finished'].includes(state.phase);
@@ -880,13 +885,15 @@ function render() {
   $('deckPile').setAttribute('role', 'button');
   $('deckPile').setAttribute('aria-label', deckCanDraw ? 'Взять карту из колоды' : 'Сейчас нельзя брать карту');
   $('phaseLabel').textContent = state.phase === 'lobby' ? 'ОЖИДАНИЕ ИГРОКОВ' : state.phase === 'playing' ? 'ИДЁТ ПАРТИЯ' : state.phase === 'roundEnd' ? 'РАУНД ЗАВЕРШЁН' : 'МАТЧ ЗАВЕРШЁН';
-  const top = state.discard[0]; $('discardStack').innerHTML = top ? cardHTML(top, '', top.rank === 'J' ? state.activeSuit : null) : '<div class="empty-pile">Стол ждёт<br>первую карту</div>';
+  const top = state.discard[0]; const discardMarkup = top ? cardHTML(top, '', top.rank === 'J' ? state.activeSuit : null) : '<div class="empty-pile">Стол ждёт<br>первую карту</div>';
+  if (discardMarkup !== lastDiscardMarkup) { $('discardStack').innerHTML = discardMarkup; lastDiscardMarkup = discardMarkup; }
   const lastMovePanel = $('lastMovePanel');
   if (lastMovePanel) {
     const played = Array.isArray(state.lastPlayedCards) ? state.lastPlayedCards : [];
     const actor = state.players.find(p => p.id === state.lastPlayedBy);
     lastMovePanel.classList.toggle('hidden', !played.length || !actor);
-    lastMovePanel.innerHTML = played.length && actor ? `<div class="last-move-caption">${escapeHTML(actor.name)} положил${actor.name.endsWith('а') ? 'а' : ''} · ${played.length} карт${played.length === 1 ? 'у' : ''}</div><div class="last-move-cards">${played.map((c,i) => cardHTML(c, 'move-card', i === played.length - 1 && c.rank === 'J' ? state.activeSuit : null)).join('')}</div>` : '';
+    const lastMoveMarkup = played.length && actor ? `<div class="last-move-caption">${escapeHTML(actor.name)} положил${actor.name.endsWith('а') ? 'а' : ''} · ${played.length} карт${played.length === 1 ? 'у' : ''}</div><div class="last-move-cards">${played.map((c,i) => cardHTML(c, 'move-card', i === played.length - 1 && c.rank === 'J' ? state.activeSuit : null)).join('')}</div>` : '';
+    if (lastMoveMarkup !== lastLastMoveMarkup) { lastMovePanel.innerHTML = lastMoveMarkup; lastLastMoveMarkup = lastMoveMarkup; }
   }
   $('suitIndicator').textContent = suitGlyph[state.activeSuit] || '♣'; $('suitIndicator').style.color = ['hearts','diamonds'].includes(state.activeSuit) ? '#f08b83' : '#e1eee1';
   const current = state.players.find(p => p.id === state.currentPlayer);

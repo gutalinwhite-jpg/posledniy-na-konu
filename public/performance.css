@@ -1,0 +1,35 @@
+/* Performance layer: preserve the visual design while avoiding redundant paints. */
+/* Browser can skip decorative animation work when the app is in another tab. */
+.page-hidden *, .page-hidden *::before, .page-hidden *::after {
+  animation-play-state: paused !important;
+  transition: none !important;
+  caret-color: transparent !important;
+}
+
+/* Keep interactive panels isolated so updates do not invalidate the whole page. */
+#rulesModal, #statsModal, #profileModal, #quickProfileModal {
+  contain: layout style;
+}
+
+/* Animate compositable properties only for frequently used controls. */
+.rules-tab, .mode-launch-btn, .stats-top-btn, .icon-btn, .secondary-btn {
+  transition-property: transform, opacity, border-color, background-color, box-shadow !important;
+}
+
+/* Avoid expensive hover filters on touch devices; taps and all functionality remain intact. */
+@media (hover: none) and (pointer: coarse) {
+  .mode-launch-btn:hover, .stats-top-btn:hover, .icon-btn:hover, .secondary-btn:hover,
+  .theme-option:hover, .hand-cards .playing-card:hover {
+    filter: none !important;
+  }
+}
+
+/* Honour the device accessibility preference across every visual layer. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
