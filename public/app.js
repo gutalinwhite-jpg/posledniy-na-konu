@@ -575,7 +575,7 @@ function requestDrawFromDeck() {
   selected = []; SFX.play('draw'); socket.emit('drawCards');
 }
 function canDrawFromDeck(s) {
-  return Boolean(s.isMyTurn && s.phase === 'playing' && !s.hasDrawnThisTurn && !s.roundFirstMovePending && !s.initialOpeningPending && !s.needsSuitChoice && !(s.mustCloseSeven && s.hasPlayableCard) && s.deckCount > 0);
+  return Boolean(s.isMyTurn && s.phase === 'playing' && !s.hasDrawnThisTurn && !s.roundFirstMovePending && !s.initialOpeningPending && !s.needsSuitChoice && s.deckCount > 0);
 }
 $('deckPile').addEventListener('click', requestDrawFromDeck);
 $('deckPile').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && canDrawFromDeck(state || {})) { e.preventDefault(); requestDrawFromDeck(); } });
@@ -1032,7 +1032,7 @@ function renderHand() {
   if (newlyDrawnCardIds.size) setTimeout(() => newlyDrawnCardIds.clear(), 650);
   $('handCount').textContent = `${state.hand.length} карт`; $('drawBtn').disabled = !canDrawFromDeck(state); $('drawBtn').classList.add('hidden'); $('passBtn').disabled = !state.isMyTurn || state.phase !== 'playing' || !state.hasDrawnThisTurn || state.mustCloseSeven;
   $('playBtn').disabled = !state.isMyTurn || state.phase !== 'playing' || !selected.length; $('clearBtn').disabled = !selected.length;
-  $('handHint').textContent = state.needsSuitChoice ? 'Валет уже на столе — выбери масть.' : state.mustCloseSeven ? 'Ты обязан закрыть семёрку. Если подходящей карты нет, добирай до подходящей.' : (state.initialOpeningPending || state.roundFirstMovePending) ? (state.initialOpeningPending ? 'Первый ход: обязательно начни со старшей бубны. Её можно дополнить парными картами; добор недоступен.' : 'Первый ход раунда: сначала выложи карту, добор пока недоступен.') : state.isMyTurn ? (state.hasPlayableCard ? (state.hasDrawnThisTurn ? 'После добора можешь сыграть карту или пропустить ход.' : 'Есть чем ходить: сыграй карту или добери одну, а затем сможешь сыграть либо пропустить.') : (state.hasDrawnThisTurn ? 'После добора можешь пропустить ход.' : 'Ходить нечем — сначала обязательно возьми одну карту. После добора можно сыграть или пропустить.')) : 'Ожидай своей очереди';
+  $('handHint').textContent = state.needsSuitChoice ? 'Валет уже на столе — выбери масть.' : state.mustCloseSeven ? 'Семёрку нужно закрыть. Можно сначала взять минимум одну карту, даже если уже есть чем перекрыть; если подходящей карты нет — добирай, пока не найдёшь.' : (state.initialOpeningPending || state.roundFirstMovePending) ? (state.initialOpeningPending ? 'Первый ход: обязательно начни со старшей бубны. Её можно дополнить парными картами; добор недоступен.' : 'Первый ход раунда: сначала выложи карту, добор пока недоступен.') : state.isMyTurn ? (state.hasPlayableCard ? (state.hasDrawnThisTurn ? 'После добора можешь сыграть карту или пропустить ход.' : 'Есть чем ходить: сыграй карту или добери одну, а затем сможешь сыграть либо пропустить.') : (state.hasDrawnThisTurn ? 'После добора можешь пропустить ход.' : 'Ходить нечем — сначала обязательно возьми одну карту. После добора можно сыграть или пропустить.')) : 'Ожидай своей очереди';
 }
 function showStatsHome() {
   $('statsHome').classList.remove('hidden'); $('duelRankingView').classList.add('hidden'); $('elementRankingView').classList.add('hidden');
