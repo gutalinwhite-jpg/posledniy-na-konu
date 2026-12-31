@@ -6,10 +6,81 @@ function getPlayerToken() {
   if (!token) { token = (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`); localStorage.setItem('posledniy_player_token', token); }
   return token;
 }
+const $ = id => document.getElementById(id);
 const socket = io({ transports: ['websocket', 'polling'], upgrade: true, rememberUpgrade: true, auth: { initData: tg?.initData || '', playerToken: getPlayerToken() } });
+
+/* Голосовой чат комнаты: WebRTC mesh, микрофон включается только по нажатию. */
+const VoiceChat = (() => {
+  let localStream = null, enabled = false;
+  const peers = new Map();
+  const button = () => $('voiceToggle');
+  const status = (text) => { if ($('voiceStatus')) $('voiceStatus').textContent = text; };
+  function updateButton() {
+    const b = button(); if (!b) return;
+    b.classList.toggle('is-live', enabled); b.setAttribute('aria-pressed', String(enabled));
+    b.textContent = enabled ? '🎙 Микрофон включён' : '🎙 Включить микрофон';
+    b.title = enabled ? 'Выключить микрофон' : 'Включить голосовой чат';
+  }
+  function removePeer(id) {
+    const pc = peers.get(id); if (pc) { pc.ontrack = pc.onicecandidate = pc.onconnectionstatechange = null; pc.close(); peers.delete(id); }
+    const audio = document.getElementById(`voice-audio-${id}`); if (audio) audio.remove();
+    status(enabled ? `В эфире · ${peers.size} собеседников` : 'Голос выключен');
+  }
+  function makePeer(id, initiator = false) {
+    if (peers.has(id)) return peers.get(id);
+    const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+    peers.set(id, pc); pc._pendingIce = [];
+    localStream?.getTracks().forEach(track => pc.addTrack(track, localStream));
+    pc.onicecandidate = e => { if (e.candidate) socket.emit('voice:signal', { to: id, signal: { candidate: e.candidate } }); };
+    pc.ontrack = e => {
+      let audio = document.getElementById(`voice-audio-${id}`);
+      if (!audio) { audio = document.createElement('audio'); audio.id = `voice-audio-${id}`; audio.autoplay = true; audio.playsInline = true; audio.style.display = 'none'; $('voiceAudioPeers')?.appendChild(audio); }
+      audio.srcObject = e.streams[0]; audio.play().catch(() => status('Нажмите на экран, чтобы разрешить звук собеседников'));
+    };
+    pc.onconnectionstatechange = () => { if (['failed','closed','disconnected'].includes(pc.connectionState)) { if (pc.connectionState !== 'disconnected') removePeer(id); } };
+    if (initiator) pc.createOffer().then(offer => pc.setLocalDescription(offer)).then(() => socket.emit('voice:signal', { to: id, signal: { description: pc.localDescription } })).catch(() => removePeer(id));
+    return pc;
+  }
+  async function start() {
+    if (enabled) return stop();
+    if (!state?.code) { toast('Сначала войдите за игровой стол.'); return; }
+    if (!window.RTCPeerConnection || !navigator.mediaDevices?.getUserMedia) { toast('Голосовой чат требует HTTPS и разрешения на микрофон.'); return; }
+    try {
+      localStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
+      enabled = true; updateButton(); status('Подключаем участников…'); socket.emit('voice:join');
+    } catch (error) {
+      status('Микрофон недоступен'); toast(error.name === 'NotAllowedError' ? 'Разрешите доступ к микрофону в настройках браузера.' : 'Не удалось включить микрофон. Проверьте устройство и разрешения.');
+    }
+  }
+  function stop() {
+    enabled = false; socket.emit('voice:leave');
+    for (const id of [...peers.keys()]) removePeer(id);
+    localStream?.getTracks().forEach(track => track.stop()); localStream = null;
+    updateButton(); status('Голос выключен');
+  }
+  socket.on('voice:peers', ids => { if (!enabled) return; (ids || []).forEach(id => makePeer(id, true)); status(`В эфире · ${peers.size} собеседников`); });
+  socket.on('voice:peer-joined', ({ peerId }) => { if (enabled && peerId) makePeer(peerId, false); });
+  socket.on('voice:peer-left', ({ peerId }) => removePeer(peerId));
+  socket.on('voice:signal', async ({ from, signal }) => {
+    if (!enabled || !from || !signal) return;
+    const pc = makePeer(from, false);
+    try {
+      if (signal.description) {
+        await pc.setRemoteDescription(signal.description);
+        for (const candidate of pc._pendingIce.splice(0)) await pc.addIceCandidate(candidate);
+        if (signal.description.type === 'offer') {
+          const answer = await pc.createAnswer(); await pc.setLocalDescription(answer);
+          socket.emit('voice:signal', { to: from, signal: { description: pc.localDescription } });
+        }
+      } else if (signal.candidate) { if (pc.remoteDescription) await pc.addIceCandidate(signal.candidate); else pc._pendingIce.push(signal.candidate); }
+    } catch (error) { console.warn('Voice signaling error:', error); removePeer(from); }
+  });
+  button()?.addEventListener('click', start);
+  socket.on('disconnect', () => { if (enabled) { for (const id of [...peers.keys()]) removePeer(id); status('Связь потеряна · переподключитесь к голосу'); } });
+  return { stop };
+})();
 let appConfig = { botUsername: '', webAppUrl: '' };
 fetch('/api/config').then(r => r.json()).then(c => { appConfig = c; });
-const $ = id => document.getElementById(id);
 let state = null, previousState = null, playerId = null, selected = [], selectedSuit = null, lastHandRenderKey = '', lastLogMarkup = '', toastTimer, statsData = null, lastStreak = null, streakTimer = null, newlyDrawnCardIds = new Set(), myProfile = null, uploadedAvatar = '', introTimer = null, selectedProfileId = null, tableLedTimer = null, tableChatTimer = null, lastPlayersMarkup = '', lastSeatsMarkup = '', lastDiscardMarkup = '', lastPlayerColorMarkup = '', lastLastMoveMarkup = '';
 
 
@@ -546,7 +617,7 @@ $('copyCodeBtn').onclick = async () => { SFX.play('click'); try { await navigato
 $('addBotBtn').onclick = () => { SFX.play('click'); socket.emit('addBot', { difficulty: $('botDifficulty')?.value || 'normal' }); };
 $('startBtn').onclick = () => { SFX.play('ui'); socket.emit('startGame'); };
 $('nextRoundBtn').onclick = () => { if (state?.isReadyNextRound) return; SFX.play('ui'); socket.emit('readyNextRound'); };
-const leaveMatch = () => { if (confirm('Покинуть этот матч? Если партия уже началась, это будет считаться выбыванием.')) socket.emit('leaveRoom'); };
+const leaveMatch = () => { if (confirm('Покинуть этот матч? Если партия уже началась, это будет считаться выбыванием.')) { VoiceChat.stop(); socket.emit('leaveRoom'); } };
 // Единый делегированный click для мыши и touch. pointerup на iOS/Telegram
 // WebView мог теряться/дублироваться на веерных transform-картах, из-за чего
 // выделение сбрасывалось до нажатия «Сыграть выбранные».
