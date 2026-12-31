@@ -3,6 +3,7 @@ const http = require('http');
 const { Server } = require('socket.io');
 const crypto = require('crypto');
 const fs = require('fs');
+const { Pool } = require('pg');
 const path = require('path');
 
 const BOT_TOKEN = process.env.BOT_TOKEN || '';
@@ -130,45 +131,101 @@ function publicProfile(p) {
     performance: p.performance || null, gamesPlayed: p.gamesPlayed || 0, wins: p.wins || 0, roundWins: p.roundWins || 0, mvpRounds: p.mvpRounds || 0, maxStreak: p.maxStreak || 0, achievements: Array.isArray(p.achievements) ? p.achievements : [], ratingColor: ratingColor(Number(p.duelRating ?? p.rating ?? 0)).id, ratingColorName: ratingColor(Number(p.duelRating ?? p.rating ?? 0)).name, ratingColorHex: ratingColor(Number(p.duelRating ?? p.rating ?? 0)).hex };
 }
 let saveTimer = null;
+let dbPool = null;
+let persistenceReady = false;
+let persistenceQueue = Promise.resolve();
+function stateSnapshot() {
+  const safeRooms = [...rooms.values()].map(r => ({ ...r, botTimer: undefined, roundTimer: undefined, players: r.players.map(p => ({ ...p, socketId: null })) }));
+  return { version: 3, savedAt: new Date().toISOString(), rooms: safeRooms,
+    performanceRecords: globalPerformance.records, profiles: [...profiles.entries()], matchHistory: matchHistory.slice(-250) };
+}
+function applyState(payload) {
+  if (!payload || typeof payload !== 'object') return;
+  if (payload.performanceRecords) globalPerformance.records = payload.performanceRecords;
+  for (const [key, profile] of payload.profiles || []) {
+    if (!profile || typeof profile !== 'object') continue;
+    // Старый общий рейтинг хранил сумму дуэлей и групповых партий.
+    if (!Number.isFinite(profile.duelRating)) profile.duelRating = Math.max(0, Number(profile.rating || 0) - Number(profile.groupRating || 0));
+    profile.rating = Number(profile.duelRating || 0);
+    profiles.set(key, profile);
+  }
+  for (const item of payload.rooms || []) {
+    if (!item || item.phase === 'finished') continue;
+    item.botTimer = null;
+    item.eliminationCounter = item.eliminationCounter || 0;
+    item.players = (item.players || []).map(p => ({ ...p, socketId: null, streak: p.streak || 0, shieldHp: Number.isFinite(p.shieldHp) ? p.shieldHp : Math.max(1, 121 - (p.points || 0)) }));
+    rooms.set(item.code, item);
+  }
+  matchHistory.push(...(payload.matchHistory || []).slice(-250));
+  console.log(`Восстановлено комнат: ${rooms.size}; профилей: ${profiles.size}`);
+}
+async function persistSnapshot(payload = stateSnapshot()) {
+  if (dbPool) {
+    await dbPool.query(`INSERT INTO bridge_game_state (state_key, payload, updated_at)
+      VALUES ('main', $1::jsonb, NOW())
+      ON CONFLICT (state_key) DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW()`, [JSON.stringify(payload)]);
+    return;
+  }
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  const tmp = `${DATA_FILE}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(payload));
+  fs.renameSync(tmp, DATA_FILE);
+}
 function saveData() {
-  // Coalesce bursts of state changes: avoid blocking the event loop with repeated sync disk writes.
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    try {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-      const safeRooms = [...rooms.values()].map(r => ({ ...r, botTimer: undefined, roundTimer: undefined, players: r.players.map(p => ({ ...p, socketId: null })) }));
-      const payload = { version: 2, savedAt: new Date().toISOString(), rooms: safeRooms,
-        performanceRecords: globalPerformance.records, profiles: [...profiles.entries()], matchHistory: matchHistory.slice(-250) };
-      const tmp = `${DATA_FILE}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(payload));
-      fs.renameSync(tmp, DATA_FILE);
-    } catch (e) { console.error('Не удалось сохранить игровые данные:', e.message); }
-  }, 120);
+    if (!persistenceReady) return;
+    const payload = stateSnapshot();
+    persistenceQueue = persistenceQueue.then(() => persistSnapshot(payload)).catch(e => {
+      console.error('Не удалось сохранить игровые данные:', e.message);
+    });
+  }, 250);
   saveTimer.unref?.();
 }
-function loadData() {
-  try {
-    if (!fs.existsSync(DATA_FILE)) return;
-    const payload = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
-    if (payload.performanceRecords) globalPerformance.records = payload.performanceRecords;
-    for (const [key, profile] of payload.profiles || []) {
-      // Старый общий рейтинг хранил сумму дуэлей и групповых партий.
-      if (!Number.isFinite(profile.duelRating)) profile.duelRating = Math.max(0, Number(profile.rating || 0) - Number(profile.groupRating || 0));
-      profile.rating = Number(profile.duelRating || 0);
-      profiles.set(key, profile);
+async function initPersistence() {
+  if (process.env.DATABASE_URL) {
+    dbPool = new Pool({
+      connectionString: process.env.DATABASE_URL,
+      ssl: process.env.DATABASE_SSL === 'true' ? { rejectUnauthorized: process.env.DATABASE_SSL_REJECT_UNAUTHORIZED !== 'false' } : undefined,
+      max: Number(process.env.DB_POOL_MAX || 10),
+      idleTimeoutMillis: 30000,
+      connectionTimeoutMillis: 10000
+    });
+    dbPool.on('error', error => console.error('PostgreSQL pool error:', error.message));
+    await dbPool.query(`CREATE TABLE IF NOT EXISTS bridge_game_state (
+      state_key TEXT PRIMARY KEY,
+      payload JSONB NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`);
+    const result = await dbPool.query("SELECT payload FROM bridge_game_state WHERE state_key = 'main'");
+    if (result.rows.length) {
+      applyState(result.rows[0].payload);
+      console.log('Хранилище PostgreSQL подключено; состояние загружено из базы.');
+    } else {
+      // Однократный импорт существующего JSON-сохранения при первом запуске с пустой БД.
+      if (fs.existsSync(DATA_FILE)) {
+        const legacy = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+        applyState(legacy);
+        await persistSnapshot(stateSnapshot());
+        console.log('Старое JSON-сохранение импортировано в PostgreSQL.');
+      } else {
+        await persistSnapshot(stateSnapshot());
+        console.log('Создано новое хранилище PostgreSQL.');
+      }
     }
-    for (const item of payload.rooms || []) {
-      if (item.phase === 'finished') continue;
-      item.botTimer = null;
-      item.eliminationCounter = item.eliminationCounter || 0;
-      item.players = (item.players || []).map(p => ({ ...p, socketId: null, streak: p.streak || 0, shieldHp: Number.isFinite(p.shieldHp) ? p.shieldHp : Math.max(1, 121 - (p.points || 0)) }));
-      rooms.set(item.code, item);
-    }
-    matchHistory.push(...(payload.matchHistory || []).slice(-250));
-    console.log(`Восстановлено комнат: ${rooms.size}; профилей: ${profiles.size}`);
-  } catch (e) { console.error('Не удалось загрузить сохранение:', e.message); }
+  } else {
+    if (fs.existsSync(DATA_FILE)) applyState(JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')));
+    console.log(`Файловое хранилище активно: ${DATA_FILE}`);
+  }
+  persistenceReady = true;
 }
-loadData();
+async function flushPersistence() {
+  clearTimeout(saveTimer);
+  if (!persistenceReady) return;
+  const payload = stateSnapshot();
+  persistenceQueue = persistenceQueue.then(() => persistSnapshot(payload));
+  await persistenceQueue;
+}
 
 function validateTelegramInitData(initData) {
   if (!BOT_TOKEN) return { ok: true, user: null };
@@ -878,7 +935,32 @@ function botTurn(room) {
     return;
   }
   let top = topCard(room);
-  let chosen = room.initialOpeningPending && room.openingPlayerId === p.id ? (room.openingCardId ? p.hand.find(c => String(c.id) === String(room.openingCardId)) : chooseBotCard(room, p, top)) : (room.freeOpeningTurn && room.players[room.currentIndex]?.id === p.id ? chooseBotCard(room, p, top) : chooseBotCard(room, p, top));
+  // Абсолютный приоритет стартового правила: бот сразу выкладывает старшую бубну,
+  // не проходя через обычную стратегию, добор или случайный выбор валета.
+  if (room.initialOpeningPending && room.openingPlayerId === p.id && room.openingCardId) {
+    const opening = p.hand.find(c => String(c.id) === String(room.openingCardId));
+    if (opening) {
+      let declared = null;
+      if (opening.rank === 'J') {
+        declared = SUITS.slice().sort((a,b) => p.hand.filter(c => c.id !== opening.id && c.suit === b).length - p.hand.filter(c => c.id !== opening.id && c.suit === a).length)[0] || 'hearts';
+      }
+      const openingResult = applyPlay(room, p, [opening.id], declared);
+      if (!openingResult.ok) log(room, `${nameFor(p)} не смог положить обязательную стартовую бубну: ${openingResult.error}`);
+      broadcast(room);
+      room.lastPlayedCards = null; room.lastPlayedBy = null;
+      scheduleBot(room);
+      return;
+    }
+  }
+  // Обычная стратегия используется только после обязательной стартовой карты.
+  let chosen = chooseBotCard(room, p, top);
+  if (room.initialOpeningPending && room.openingPlayerId === p.id && room.openingCardId && !chosen) {
+    const candidates = room.players.flatMap((player, index) => !player.eliminated ? player.hand.filter(c => c.suit === 'diamonds').map(card => ({ player, index, card })) : []);
+    const value = { '6':1, '7':2, '8':3, '9':4, '10':5, J:6, Q:7, K:8, A:9 };
+    candidates.sort((a,b) => value[b.card.rank]-value[a.card.rank]);
+    const best = candidates[0];
+    if (best) { room.currentIndex = best.index; room.openingPlayerId = best.player.id; room.openingCardId = best.card.id; broadcast(room); if (!best.player.isBot) return; if (best.player.id !== p.id) return scheduleBot(room); chosen = best.card; }
+  }
   if (room.pendingSevenFinisherId) {
     // Standard seven rule: the next player may draw at least one card before
     // covering the seven, even when a legal cover is already in their hand.
@@ -1006,12 +1088,33 @@ io.on('connection', socket => {
     room.chat = room.chat.slice(-60);
     for (const p of room.players) if (p.socketId) io.to(p.socketId).emit('chatUpdate', room.chat);
   });
+  socket.on('voice:join', () => {
+    const room = roomOf(socket); if (!room) return;
+    const player = room.players.find(p => p.id === socket.data.playerId);
+    if (!player || player.isBot || player.eliminated) return;
+    room.voicePeers ||= new Set();
+    const peers = [...room.voicePeers].filter(id => id !== socket.id && io.sockets.sockets.has(id));
+    room.voicePeers.add(socket.id);
+    socket.emit('voice:peers', peers);
+    for (const peerId of peers) io.to(peerId).emit('voice:peer-joined', { peerId: socket.id, name: nameFor(player) });
+  });
+  socket.on('voice:signal', ({ to, signal } = {}) => {
+    const room = roomOf(socket); if (!room || !to || !signal || !room.voicePeers?.has(socket.id) || !room.voicePeers.has(to)) return;
+    const target = io.sockets.sockets.get(to);
+    if (!target || target.data.roomCode !== room.code) return;
+    target.emit('voice:signal', { from: socket.id, signal });
+  });
+  socket.on('voice:leave', () => {
+    const room = roomOf(socket); if (!room?.voicePeers) return;
+    room.voicePeers.delete(socket.id);
+    for (const peerId of room.voicePeers) io.to(peerId).emit('voice:peer-left', { peerId: socket.id });
+  });
   socket.on('createRoom', ({ name, mode }) => {
     const prof = profileForSocket(socket); if (socket.data.roomCode) { const old = roomOf(socket); const op = old?.players.find(x => x.id === socket.data.playerId); if (op) op.socketId = null; }
     const code = roomCode();
     const playerName = String(prof.customName ? prof.name : (name || prof.name || 'Игрок')).slice(0, 24); if (!socket.data.telegramUser) prof.name = playerName;
     const player = { id: id(), profileId: prof.profileId, identityKey: socket.data.identityKey, socketId: socket.id, name: playerName, username: prof.username, photoUrl: prof.photoUrl, hand: [], points: 0, shieldHp: 121, eliminated: false, isBot: false, streak: 0 };
-    const room = { code, hostId: player.id, players: [player], mode: mode === 'duel' ? 'duel' : 'kubrik', phase: 'lobby', deck: [], discard: [], activeSuit: null, direction: 1, currentIndex: 0, log: [], chat: [], botTimer: null, streak: null, acesPlayed: 0, hasDrawnThisTurn: false, roundNumber: 0, eliminationCounter: 0, createdAt: new Date().toISOString() };
+    const room = { code, hostId: player.id, players: [player], mode: mode === 'duel' ? 'duel' : 'kubrik', phase: 'lobby', deck: [], discard: [], activeSuit: null, direction: 1, currentIndex: 0, log: [], chat: [], voicePeers: new Set(), botTimer: null, streak: null, acesPlayed: 0, hasDrawnThisTurn: false, roundNumber: 0, eliminationCounter: 0, createdAt: new Date().toISOString() };
     rooms.set(code, room); socket.data.roomCode = code; socket.data.playerId = player.id;
     socket.emit('joined', { playerId: player.id, code }); broadcast(room);
   });
@@ -1181,6 +1284,7 @@ io.on('connection', socket => {
   socket.on('removeFriend', ({ profileId }) => { const me = profileForSocket(socket); me.friends = (me.friends || []).filter(x => x !== profileId); saveData(); statsFor(socket); });
   socket.on('disconnect', () => {
     const room = roomOf(socket); if (!room) return;
+    if (room.voicePeers?.delete(socket.id)) for (const peerId of room.voicePeers) io.to(peerId).emit('voice:peer-left', { peerId: socket.id });
     const p = room.players.find(x => x.id === socket.data.playerId); if (p && p.socketId === socket.id) p.socketId = null;
     if (room.phase === 'lobby' && p && p.id === room.hostId) { const next = room.players.find(x => !x.isBot); if (next) room.hostId = next.id; }
     broadcast(room);
@@ -1219,8 +1323,26 @@ async function runTelegramBot() {
   }
 }
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`Последний на кону запущен на порту ${PORT}`);
-  for (const room of rooms.values()) scheduleBot(room);
-});
+async function startServer() {
+  try {
+    await initPersistence();
+    server.listen(PORT, '0.0.0.0', () => {
+      console.log(`Последний на кону запущен на порту ${PORT}`);
+      for (const room of rooms.values()) scheduleBot(room);
+    });
+  } catch (error) {
+    console.error('Не удалось инициализировать постоянное хранилище. Сервер не запущен:', error);
+    process.exit(1);
+  }
+}
+async function shutdown(signal) {
+  console.log(`${signal}: сохраняем данные перед остановкой...`);
+  try { await flushPersistence(); } catch (error) { console.error('Ошибка финального сохранения:', error.message); }
+  if (dbPool) await dbPool.end().catch(() => {});
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(1), 10000).unref();
+}
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
+startServer();
 runTelegramBot();
